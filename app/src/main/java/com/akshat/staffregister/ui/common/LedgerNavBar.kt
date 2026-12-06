@@ -9,6 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.akshat.staffregister.ui.theme.LocalLedgerColors
@@ -17,7 +18,8 @@ import com.akshat.staffregister.ui.theme.LocalLedgerColors
 @Composable
 fun LedgerNavBar(content: @Composable RowScope.() -> Unit) {
     val lc = LocalLedgerColors.current
-    Column {
+    // While a lateral's page turns, the bar cross-fades so the chosen lateral changes in place.
+    Column(Modifier.lateralChrome()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         NavigationBar(containerColor = lc.navBar, tonalElevation = 0.dp, content = content)
     }

@@ -1,5 +1,9 @@
 package com.akshat.staffregister.ui.attendance
 
+import com.akshat.staffregister.ui.common.PageTurn
+import com.akshat.staffregister.ui.common.turnDays
+import com.akshat.staffregister.ui.common.turningPage
+import com.akshat.staffregister.ui.common.lateralBody
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -86,7 +90,6 @@ import com.akshat.staffregister.domain.model.AttendanceStatus
 import com.akshat.staffregister.domain.model.Half
 import com.akshat.staffregister.ui.common.DateBar
 import com.akshat.staffregister.ui.common.EmployeeFormDialog
-import com.akshat.staffregister.ui.common.dateSlide
 import com.akshat.staffregister.ui.common.SimpleFactory
 import com.akshat.staffregister.ui.common.cellLabel
 import com.akshat.staffregister.ui.common.rememberContainer
@@ -128,16 +131,20 @@ fun AttendanceScreen(
 
     var showAdd by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
+    val dayTurn = remember { PageTurn() }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    // Clear, so that while the page turns the page underneath shows; the body is the page.
     Scaffold(
         topBar = topBar,
         bottomBar = bottomBar,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) { padding ->
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
+            Modifier.padding(padding).fillMaxSize().lateralBody(),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
             item {
@@ -174,14 +181,14 @@ fun AttendanceScreen(
             }
             item { HeaderRow() }
             item {
-                // The register slides sideways when the date changes.
+                // Each day is a page: the next day lands from the right, the day before from the left.
                 AnimatedContent(
                     targetState = state,
                     contentKey = { it.date },
-                    transitionSpec = dateSlide { it.date },
+                    transitionSpec = turnDays(dayTurn) { it.date },
                     label = "register"
                 ) { shown ->
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().turningPage(this, dayTurn)) {
                         shown.rows.forEach { row ->
                             key(row.employeeId) {
                                 AttendanceRowCard(

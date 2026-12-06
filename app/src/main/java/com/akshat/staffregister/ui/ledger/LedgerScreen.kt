@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.ledger
 
+import androidx.compose.ui.graphics.Color
+import com.akshat.staffregister.ui.common.lateralBody
 import com.akshat.staffregister.ui.common.AnimatedAmountText
 import com.akshat.staffregister.ui.common.rememberOriginTracker
 import androidx.compose.foundation.BorderStroke
@@ -44,12 +46,15 @@ fun LedgerScreen(
     val vm: LedgerViewModel = viewModel(factory = SimpleFactory { LedgerViewModel(container) })
     val state by vm.uiState.collectAsStateWithLifecycle()
 
+    // Clear, so that while the page turns the page underneath shows; the body is the page.
     Scaffold(
         topBar = topBar,
-        bottomBar = bottomBar
+        bottomBar = bottomBar,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) { padding ->
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
+            Modifier.padding(padding).fillMaxSize().lateralBody(),
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
             if (!state.isLoading && state.active.isEmpty()) {

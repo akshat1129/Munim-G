@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.security
 
+import androidx.compose.ui.graphics.Color
+import com.akshat.staffregister.ui.common.lateralBody
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -62,8 +64,13 @@ fun PinGate(what: String, bottomBar: (@Composable () -> Unit)? = null, content: 
     if (!locked) {
         content()
     } else {
-        Scaffold(bottomBar = { bottomBar?.invoke() }) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) { PinPad(lock, what) }
+        // As a lateral (Register, Billing) the lock screen turns like any other page.
+        Scaffold(
+            bottomBar = { bottomBar?.invoke() },
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize().lateralBody()) { PinPad(lock, what) }
         }
     }
 }

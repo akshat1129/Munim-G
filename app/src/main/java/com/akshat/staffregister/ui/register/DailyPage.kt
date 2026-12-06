@@ -1,5 +1,9 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.PageTurn
+import com.akshat.staffregister.ui.common.turnDays
+import com.akshat.staffregister.ui.common.turningPage
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -91,6 +95,7 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
     var justAdded by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var showPicker by remember { mutableStateOf(false) }
+    val dayTurn = remember { PageTurn() }
 
     fun showUndo(message: String, onUndo: () -> Unit) {
         scope.launch {
@@ -103,67 +108,76 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 104.dp)) {
-            item {
-                DateBar(
-                    date = state.date,
-                    canGoNext = !state.isToday,
-                    onPrev = { vm.shiftDay(-1) },
-                    onNext = { vm.shiftDay(1) },
-                    onPick = { showPicker = true }
-                )
-            }
-            item {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = cs.surfaceContainer,
-                    border = BorderStroke(1.dp, cs.outlineVariant),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    Row(Modifier.height(IntrinsicSize.Min)) {
-                        DayTotal("Money in", state.totals.moneyInPaise, lc.moneyIn, Modifier.weight(1f))
-                        VerticalDivider(color = cs.outlineVariant)
-                        DayTotal("Money out", state.totals.moneyOutPaise, lc.moneyOut, Modifier.weight(1f))
+        Column(Modifier.fillMaxSize()) {
+            DateBar(
+                date = state.date,
+                canGoNext = !state.isToday,
+                onPrev = { vm.shiftDay(-1) },
+                onNext = { vm.shiftDay(1) },
+                onPick = { showPicker = true }
+            )
+            // Each day is a page: the next day lands from the right, the day before from the left.
+            AnimatedContent(
+                targetState = state,
+                contentKey = { it.date },
+                transitionSpec = turnDays(dayTurn) { it.date },
+                label = "dailyDay",
+                modifier = Modifier.weight(1f)
+            ) { s ->
+                LazyColumn(Modifier.fillMaxSize().turningPage(this, dayTurn), contentPadding = PaddingValues(bottom = 104.dp)) {
+                    item {
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = cs.surfaceContainer,
+                            border = BorderStroke(1.dp, cs.outlineVariant),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) {
+                            Row(Modifier.height(IntrinsicSize.Min)) {
+                                DayTotal("Money in", s.totals.moneyInPaise, lc.moneyIn, Modifier.weight(1f))
+                                VerticalDivider(color = cs.outlineVariant)
+                                DayTotal("Money out", s.totals.moneyOutPaise, lc.moneyOut, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    if (s.rows.isNotEmpty()) {
+                        item(key = "heading") {
+                            SectionHeading(
+                                "Entries",
+                                trailing = "${s.rows.size} ${if (s.isToday) "today" else "on this day"}",
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                    if (!s.isLoading && s.rows.isEmpty()) {
+                        item {
+                            Text(
+                                if (s.isToday) "Nothing written today yet.\nTap Add entry to write the first one."
+                                else "Nothing was written on ${Dates.shortDisplay(s.date)}.",
+                                color = cs.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            )
+                        }
+                    }
+                    items(s.rows, key = { it.entry.id }) { row ->
+                        DailyRow(
+                            row,
+                            fresh = row.entry.id == justAdded,
+                            onClick = {
+                                val e = row.entry
+                                if (e.billId != null) {
+                                    // Made by a credit bill: read-only here, so it opens the bill.
+                                    onOpenBill(e.billId)
+                                } else if (e.type in ACCOUNT_ONLY && e.partyId != null) {
+                                    onOpenParty(e.partyId)
+                                } else {
+                                    form = DailyForm.Edit(e)
+                                }
+                            },
+                            modifier = Modifier.animateItem()
+                        )
                     }
                 }
-            }
-            if (state.rows.isNotEmpty()) {
-                item(key = "heading") {
-                    SectionHeading(
-                        "Entries",
-                        trailing = "${state.rows.size} ${if (state.isToday) "today" else "on this day"}",
-                        modifier = Modifier.animateItem()
-                    )
-                }
-            }
-            if (!state.isLoading && state.rows.isEmpty()) {
-                item {
-                    Text(
-                        if (state.isToday) "Nothing written today yet.\nTap Add entry to write the first one."
-                        else "Nothing was written on ${Dates.shortDisplay(state.date)}.",
-                        color = cs.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp)
-                    )
-                }
-            }
-            items(state.rows, key = { it.entry.id }) { row ->
-                DailyRow(
-                    row,
-                    fresh = row.entry.id == justAdded,
-                    onClick = {
-                        val e = row.entry
-                        if (e.billId != null) {
-                            // Made by a credit bill: read-only here, so it opens the bill.
-                            onOpenBill(e.billId)
-                        } else if (e.type in ACCOUNT_ONLY && e.partyId != null) {
-                            onOpenParty(e.partyId)
-                        } else {
-                            form = DailyForm.Edit(e)
-                        }
-                    },
-                    modifier = Modifier.animateItem()
-                )
             }
         }
 

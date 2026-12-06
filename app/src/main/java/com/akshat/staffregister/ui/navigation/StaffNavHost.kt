@@ -1,7 +1,7 @@
 package com.akshat.staffregister.ui.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -36,7 +36,11 @@ import com.akshat.staffregister.ui.attendance.AttendanceScreen
 import com.akshat.staffregister.ui.billing.BillScreen
 import com.akshat.staffregister.ui.billing.BillingScreen
 import com.akshat.staffregister.ui.billing.ItemsScreen
+import com.akshat.staffregister.ui.common.LateralPage
 import com.akshat.staffregister.ui.common.LateralTopBar
+import com.akshat.staffregister.ui.common.LocalLateralPage
+import com.akshat.staffregister.ui.common.HoldPage
+import com.akshat.staffregister.ui.common.PageTurn
 import com.akshat.staffregister.ui.common.LedgerNavBar
 import com.akshat.staffregister.ui.common.LedgerNavItem
 import com.akshat.staffregister.ui.common.LocalTransitionOrigin
@@ -70,8 +74,12 @@ object Routes {
     fun account(employeeId: String) = "account/$employeeId"
 }
 
-private const val TAB_MS = 300
 private val GrowEasing = FastOutSlowInEasing
+private const val OPEN_MS = 340
+
+// The page underneath an opened screen recedes this far, and comes back from it.
+private const val RECEDE_SCALE = 0.93f
+private const val RECEDE_ALPHA = 0.4f
 
 // Top-level pages in left-to-right order. Today and Staff ledger are the two pages of the Attendance
 // lateral; Register and Billing follow it in the bottom bar.
@@ -82,71 +90,69 @@ private fun tabIndex(route: String?) = TabOrder.indexOf(route).coerceAtLeast(0)
 private val AttendanceTabs = listOf("Today", "Staff ledger")
 
 // ----- screen transitions -----
-// Top-level pages slide sideways in the direction of travel. Every other screen (employee
-// account, Settings, Inactive list) grows out of the button that opened it and shrinks back into it.
+// Top-level pages turn like the pages of a book (see turningPage in ui/common/Motion.kt): the
+// screens themselves don't move, their bodies turn and their headers cross-fade. Every other
+// screen (an account, a bill, Settings, ...) grows out of the button or row that opened it while
+// the page behind it recedes into shadow, and on Back shrinks into it while that page comes back.
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterFor(origin: TransformOrigin): EnterTransition {
-    val from = initialState.destination.route
-    val to = targetState.destination.route
-    return when {
-        isTab(from) && isTab(to) -> slideIntoContainer(
-            if (tabIndex(to) > tabIndex(from)) SlideDirection.Left else SlideDirection.Right,
-            tween(TAB_MS, easing = GrowEasing)
-        )
-        !isTab(to) -> scaleIn(
-            initialScale = 0.25f, transformOrigin = origin, animationSpec = tween(320, easing = GrowEasing)
-        ) + fadeIn(tween(220))
-        else -> EnterTransition.None
-    }
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTurn() =
+    isTab(initialState.destination.route) && isTab(targetState.destination.route)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.startTurn(turn: PageTurn, newOnTop: Boolean) {
+    turn.forward = tabIndex(targetState.destination.route) > tabIndex(initialState.destination.route)
+    turn.newOnTop = newOnTop
+    turn.active = true
 }
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitFor(origin: TransformOrigin): ExitTransition {
-    val from = initialState.destination.route
-    val to = targetState.destination.route
-    return when {
-        isTab(from) && isTab(to) -> slideOutOfContainer(
-            if (tabIndex(to) > tabIndex(from)) SlideDirection.Left else SlideDirection.Right,
-            tween(TAB_MS, easing = GrowEasing)
-        )
-        !isTab(from) && isTab(to) -> scaleOut(
-            targetScale = 0.25f, transformOrigin = origin, animationSpec = tween(260, easing = GrowEasing)
-        ) + fadeOut(tween(200))
-        else -> ExitTransition.None
-    }
-}
+private fun grow(origin: TransformOrigin): EnterTransition =
+    scaleIn(initialScale = 0.3f, transformOrigin = origin, animationSpec = tween(OPEN_MS, easing = GrowEasing)) +
+        fadeIn(tween(200))
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnterFor(): EnterTransition {
-    val from = initialState.destination.route
-    val to = targetState.destination.route
-    return if (isTab(from) && isTab(to)) {
-        slideIntoContainer(
-            if (tabIndex(to) > tabIndex(from)) SlideDirection.Left else SlideDirection.Right,
-            tween(TAB_MS, easing = GrowEasing)
-        )
-    } else {
+private fun shrink(origin: TransformOrigin): ExitTransition =
+    scaleOut(targetScale = 0.3f, transformOrigin = origin, animationSpec = tween(280, easing = GrowEasing)) +
+        fadeOut(tween(220))
+
+private val recede: ExitTransition =
+    scaleOut(targetScale = RECEDE_SCALE, animationSpec = tween(OPEN_MS, easing = GrowEasing)) +
+        fadeOut(tween(OPEN_MS), targetAlpha = RECEDE_ALPHA)
+
+private val comeBack: EnterTransition =
+    scaleIn(initialScale = RECEDE_SCALE, animationSpec = tween(300, easing = GrowEasing)) +
+        fadeIn(tween(300), initialAlpha = RECEDE_ALPHA)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterFor(origin: TransformOrigin, turn: PageTurn): EnterTransition =
+    when {
+        isTurn() -> { startTurn(turn, newOnTop = true); EnterTransition.None }
+        !isTab(targetState.destination.route) -> { turn.active = false; grow(origin) }
+        else -> { turn.active = false; fadeIn(tween(220)) }
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitFor(origin: TransformOrigin): ExitTransition =
+    when {
+        isTurn() -> HoldPage
+        // From an opened screen straight to a lateral (a date tapped in an employee's account).
+        isTab(targetState.destination.route) -> shrink(origin)
+        else -> recede
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnterFor(turn: PageTurn): EnterTransition =
+    if (isTurn()) {
+        startTurn(turn, newOnTop = false)
         EnterTransition.None
-    }
-}
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExitFor(origin: TransformOrigin): ExitTransition {
-    val from = initialState.destination.route
-    val to = targetState.destination.route
-    return if (isTab(from) && isTab(to)) {
-        slideOutOfContainer(
-            if (tabIndex(to) > tabIndex(from)) SlideDirection.Left else SlideDirection.Right,
-            tween(TAB_MS, easing = GrowEasing)
-        )
     } else {
-        scaleOut(targetScale = 0.25f, transformOrigin = origin, animationSpec = tween(260, easing = GrowEasing)) +
-            fadeOut(tween(200))
+        turn.active = false
+        comeBack
     }
-}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExitFor(origin: TransformOrigin): ExitTransition =
+    if (isTurn()) HoldPage else shrink(origin)
 
 @Composable
 fun StaffNavHost(showPermissionPrompt: Boolean = true) {
     val nav = rememberNavController()
     val container = rememberContainer()
     val origins = remember { TransitionOriginHolder() }
+    val turn = remember { PageTurn() }
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
 
@@ -206,12 +212,12 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
         NavHost(
             navController = nav,
             startDestination = Routes.ATTENDANCE,
-            enterTransition = { enterFor(origins.origin) },
+            enterTransition = { enterFor(origins.origin, turn) },
             exitTransition = { exitFor(origins.origin) },
-            popEnterTransition = { popEnterFor() },
+            popEnterTransition = { popEnterFor(turn) },
             popExitTransition = { popExitFor(origins.origin) }
         ) {
-            composable(Routes.ATTENDANCE) {
+            composable(Routes.ATTENDANCE) { LateralPageOf(this, turn) {
                 // A swipe to the left moves to the Staff ledger page.
                 Box(Modifier.fillMaxSize().horizontalSwipe(onSwipeLeft = { nav.navigateTopLevel(Routes.LEDGER) })) {
                     AttendanceScreen(
@@ -220,8 +226,8 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                         bottomBar = bottomBar
                     )
                 }
-            }
-            composable(Routes.LEDGER) {
+            } }
+            composable(Routes.LEDGER) { LateralPageOf(this, turn) {
                 // A swipe to the right moves back to the Today page.
                 Box(Modifier.fillMaxSize().horizontalSwipe(onSwipeRight = { nav.navigateTopLevel(Routes.ATTENDANCE) })) {
                     LedgerScreen(
@@ -230,8 +236,8 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                         bottomBar = bottomBar
                     )
                 }
-            }
-            composable(Routes.REGISTER) {
+            } }
+            composable(Routes.REGISTER) { LateralPageOf(this, turn) {
                 PinGate("Register", bottomBar) {
                     RegisterScreen(
                         onOpenSettings = openSettings,
@@ -244,8 +250,8 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                         bottomBar = bottomBar
                     )
                 }
-            }
-            composable(Routes.BILLING) {
+            } }
+            composable(Routes.BILLING) { LateralPageOf(this, turn) {
                 PinGate("Billing", bottomBar) {
                     BillingScreen(
                         onOpenSettings = openSettings,
@@ -254,7 +260,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                         bottomBar = bottomBar
                     )
                 }
-            }
+            } }
             composable(
                 route = Routes.ACCOUNT,
                 arguments = listOf(navArgument("employeeId") { type = NavType.StringType })
@@ -319,6 +325,13 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
     }
 
     if (showPermissionPrompt) NotificationPermissionPrompt()
+}
+
+/** Gives a lateral's body, header and bottom bar the page turn they take part in. */
+@Composable
+private fun LateralPageOf(scope: AnimatedVisibilityScope, turn: PageTurn, content: @Composable () -> Unit) {
+    val page = remember(scope) { LateralPage(scope, turn) }
+    CompositionLocalProvider(LocalLateralPage provides page, content = content)
 }
 
 private fun androidx.navigation.NavHostController.navigateTopLevel(route: String) {

@@ -15,8 +15,8 @@ android {
         applicationId = "com.akshat.staffregister"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.12.1"
+        versionCode = 17
+        versionName = "1.13.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

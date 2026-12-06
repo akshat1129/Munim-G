@@ -1,5 +1,12 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.PageTurn
+import com.akshat.staffregister.ui.common.turnDays
+import com.akshat.staffregister.ui.common.turningPage
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +54,6 @@ import com.akshat.staffregister.domain.BillLabels
 import com.akshat.staffregister.domain.model.BillStatus
 import com.akshat.staffregister.ui.common.DateBar
 import com.akshat.staffregister.ui.common.WorkDatePickerDialog
-import com.akshat.staffregister.ui.common.dateSlide
 
 /** "4:32 PM" from a bill's time. */
 fun billTime(millis: Long): String = Dates.timeOfDay(millis)
@@ -58,6 +64,7 @@ fun BillsTab(vm: BillsViewModel, onOpenBill: (String) -> Unit) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     var picking by remember { mutableStateOf(false) }
+    val dayTurn = remember { PageTurn() }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -91,11 +98,19 @@ fun BillsTab(vm: BillsViewModel, onOpenBill: (String) -> Unit) {
         AnimatedContent(
             targetState = state,
             contentKey = { if (it.isSearching) "search" else it.date },
-            transitionSpec = dateSlide { if (it.isSearching) "9999-12-31" else it.date },
+            transitionSpec = {
+                if (initialState.isSearching || targetState.isSearching) {
+                    dayTurn.active = false
+                    fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                } else {
+                    // Each day is a page: the next day lands from the right, the day before from the left.
+                    turnDays<BillsUiState>(dayTurn) { it.date }(this)
+                }
+            },
             label = "billsDay",
             modifier = Modifier.weight(1f)
         ) { s ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            LazyColumn(Modifier.fillMaxSize().turningPage(this, dayTurn), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item {
                     if (s.rows.isEmpty()) {
                         val empty = when {

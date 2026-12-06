@@ -57,6 +57,12 @@ The app is wired by hand in `AppContainer` (no dependency injection framework), 
 - **Shared pieces** (`ui/common`): screens use the wrappers in `Controls.kt` instead of Material's
   buttons, chips and top bars, so every label stays on one line and every button reacts to a press.
   `Ledger.kt` holds the section heading, the ruled line between rows and the glow on a new row.
+- **Page turns** (`Motion.kt`): laterals, tabs, days and months change by turning the page.
+  The new page carries `turningPage` and swings down onto the old one; on Back the old one lifts
+  away. The navigation host and `AnimatedContent` only keep the old page in place (`HoldPage`)
+  while the page's own transition draws the turn. Lateral screens use a clear `Scaffold` with a
+  `lateralBody()` so the page underneath shows; their header and bottom bar cross-fade
+  (`lateralChrome()`).
 - **Remove animations:** Compose animations follow the phone's setting on their own; timed
   sequences (the startup and the bill roll-out) check `rememberAnimationsOn()` and jump to their
   last frame when animations are off.

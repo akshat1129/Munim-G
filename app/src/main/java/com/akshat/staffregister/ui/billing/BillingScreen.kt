@@ -1,5 +1,12 @@
 package com.akshat.staffregister.ui.billing
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
+import com.akshat.staffregister.ui.common.lateralBody
+import androidx.compose.animation.AnimatedContent
+import com.akshat.staffregister.ui.common.PageTurn
+import com.akshat.staffregister.ui.common.turnPages
+import com.akshat.staffregister.ui.common.turningPage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -47,6 +54,7 @@ fun BillingScreen(
     val newBill: NewBillViewModel = viewModel(key = "newBill", factory = SimpleFactory { NewBillViewModel(container) })
     val bills: BillsViewModel = viewModel(key = "bills", factory = SimpleFactory { BillsViewModel(container) })
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val tabTurn = remember { PageTurn() }
     val itemsTracker = rememberOriginTracker()
     val openItems = { itemsTracker.mark(); onOpenItems() }
     val scope = rememberCoroutineScope()
@@ -85,18 +93,30 @@ fun BillingScreen(
         snackbarHost = {
             SnackbarHost(snackbarHostState, Modifier.padding(bottom = if (tab == 0 && cartShown) 84.dp else 0.dp))
         },
-        bottomBar = bottomBar
+        bottomBar = bottomBar,
+        // Clear, so that while the page turns the page underneath shows; the body is the page.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) { padding ->
         Box(
-            Modifier.padding(padding).fillMaxSize().horizontalSwipe(
+            Modifier.padding(padding).fillMaxSize().lateralBody().horizontalSwipe(
                 onSwipeLeft = { if (tab < BillingTabs.lastIndex) tab++ },
                 onSwipeRight = { if (tab > 0) tab-- }
             )
         ) {
-            if (tab == 0) {
-                NewBillTab(newBill, ::showMessage, onOpenBill = onOpenBill, onOpenItems = openItems)
-            } else {
-                BillsTab(bills, onOpenBill = onOpenBill)
+            // The tabs turn like pages: Bills lands from the right, New bill from the left.
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = turnPages(tabTurn) { from, to -> to > from },
+                label = "billingTab"
+            ) { shown ->
+                Box(Modifier.fillMaxSize().turningPage(this, tabTurn)) {
+                    if (shown == 0) {
+                        NewBillTab(newBill, ::showMessage, onOpenBill = onOpenBill, onOpenItems = openItems)
+                    } else {
+                        BillsTab(bills, onOpenBill = onOpenBill)
+                    }
+                }
             }
         }
     }

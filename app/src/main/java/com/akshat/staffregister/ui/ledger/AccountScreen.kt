@@ -1,5 +1,8 @@
 package com.akshat.staffregister.ui.ledger
 
+import com.akshat.staffregister.ui.common.PageTurn
+import com.akshat.staffregister.ui.common.turnPages
+import com.akshat.staffregister.ui.common.turningPage
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -115,6 +118,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
         factory = SimpleFactory { AccountViewModel(container, employeeId) }
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val monthTurn = remember { PageTurn() }
     val deletePreview by vm.deletePreview.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val lastBackup by container.backupSettings.lastBackupAt.collectAsStateWithLifecycle()
@@ -336,22 +340,20 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
                     }
                 }
                 item {
-                    // The calendar slides sideways when the month changes.
+                    // Each month is a page: the next one lands from the right, the one before from the left.
                     AnimatedContent(
                         targetState = state.month,
-                        transitionSpec = {
-                            val dir = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(tween(260)) { it * dir } + fadeIn(tween(260))) togetherWith
-                                (slideOutHorizontally(tween(260)) { -it * dir } + fadeOut(tween(200)))
-                        },
+                        transitionSpec = turnPages(monthTurn) { from, to -> to > from },
                         label = "calendarMonth"
                     ) { month ->
-                        MonthCalendar(
-                            month = month,
-                            statuses = state.dayStatuses,
-                            today = Dates.today(),
-                            onDateClick = onOpenDate
-                        )
+                        Box(Modifier.turningPage(this, monthTurn)) {
+                            MonthCalendar(
+                                month = month,
+                                statuses = state.dayStatuses,
+                                today = Dates.today(),
+                                onDateClick = onOpenDate
+                            )
+                        }
                     }
                     CalendarLegend()
                 }
