@@ -25,6 +25,26 @@ The app has three parts, called *laterals*, each a tab in the bottom bar:
 | **Register** | The day's page of larger transactions, and two account books of customers and suppliers. Balances are always derived from entries; bulk payments clear the oldest bills first, with the same marks the paper register uses. The books' totals can be masked with one tap while customers are at the counter. |
 | **Billing** | A price list of items (loose items by weight or volume, packed items by count), with categories and search; a quick cart that takes a weight or a rupee amount, discounts and round-off; numbered bills paid by cash or UPI, or given fully or partly on credit to a saved customer (the unpaid part goes straight into that customer's register account, and cancelling the bill takes it out again); a bill from the last 7 days can be edited in place, keeping its number and marked as edited, with its register entries following; a day-by-day bill history; each bill printed on a Bluetooth receipt printer, saved as a picture in the phone's gallery, and shareable. |
 
+## Screenshots
+
+The look is modelled on a traditional red cloth-bound account book (*bahi khata*): ledger red,
+cream paper and gold rules. The names and amounts below are made-up test data.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/startup.png" width="200" alt="Startup: a red ledger tied with a thread"><br><sub>Startup</sub></td>
+    <td align="center"><img src="docs/screenshots/attendance.png" width="200" alt="Attendance: today's two halves for each employee"><br><sub>Attendance</sub></td>
+    <td align="center"><img src="docs/screenshots/staff-ledger.png" width="200" alt="Staff ledger: what each employee is owed"><br><sub>Staff ledger</sub></td>
+    <td align="center"><img src="docs/screenshots/daily-panna.png" width="200" alt="Daily Panna: the day's entries with money in and out"><br><sub>Daily Panna (the day's page)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/register.png" width="200" alt="Register: customers and suppliers with their balances"><br><sub>Register</sub></td>
+    <td align="center"><img src="docs/screenshots/new-bill.png" width="200" alt="Billing: a cart with two items"><br><sub>New bill</sub></td>
+    <td align="center"><img src="docs/screenshots/dark-daily-panna.png" width="200" alt="Daily Panna in the dark theme"><br><sub>Dark theme: Daily Panna</sub></td>
+    <td align="center"><img src="docs/screenshots/dark-new-bill.png" width="200" alt="New bill in the dark theme"><br><sub>Dark theme: New bill</sub></td>
+  </tr>
+</table>
+
 ## Principles
 
 - **Offline first.** Everything works without internet. The only thing that goes online is an
@@ -61,7 +81,8 @@ The app has three parts, called *laterals*, each a tab in the bottom bar:
 │       └── androidTest/  Device tests: repositories, migrations, backup and restore on a real database
 ├── docs/
 │   ├── ARCHITECTURE.md   How the code is organised and the rules it follows
-│   └── licenses/         Licences of the bundled fonts (SIL Open Font License)
+│   ├── licenses/         Licences of the bundled fonts (SIL Open Font License)
+│   └── screenshots/      The pictures shown above
 ├── gradle/               Version catalogue and Gradle wrapper
 └── build.gradle.kts, settings.gradle.kts
 ```
