@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -87,7 +88,7 @@ fun EntryFormDialog(
     val choices = if (initialType == RegisterEntryType.OPENING_BALANCE) emptyList() else RegisterRules.entryTypesFor(partyType)
     val paise = parseRupeesToPaise(amount)?.takeIf { it > 0 }
 
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
 
     GrowInDialog(origin = origin, onDismiss = onDismiss) {
         Surface(

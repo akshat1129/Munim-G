@@ -462,7 +462,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
         TransactionFormDialog(
             title = if (editing == null) "Payment to ${employee.name}" else "Edit transaction for ${employee.name}",
             confirmLabel = if (editing == null) "Save" else "Update",
-            origin = if (editing == null) addTracker.windowCenter else null,
+            origin = if (editing == null) addTracker.screenCenter else null,
             initialType = editing?.type ?: LedgerType.WAGE_PAYMENT,
             initialDate = editing?.date ?: Dates.today(),
             initialAmount = editing?.let { paiseToInput(-it.signedAmountPaise) } ?: "",

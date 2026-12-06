@@ -74,6 +74,7 @@ Open the project in Android Studio, or use the Gradle wrapper:
 ./gradlew :app:assembleDebug              # build a debug APK
 ./gradlew :app:testDebugUnitTest          # unit tests
 ./gradlew :app:connectedDebugAndroidTest  # device tests (needs an emulator or phone)
+./gradlew :app:installPreview             # release speed, installed over the debug app
 ```
 
 Debug builds install alongside release builds (application id suffix `.debug`). Running the device

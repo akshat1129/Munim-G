@@ -152,7 +152,7 @@ fun NewBillTab(
             item(key = "customer") {
                 val tracker = rememberOriginTracker()
                 Surface(
-                    onClick = { tracker.mark(); dialog = NewBillDialog.Customer(tracker.windowCenter) },
+                    onClick = { tracker.mark(); dialog = NewBillDialog.Customer(tracker.screenCenter) },
                     shape = MaterialTheme.shapes.small,
                     color = cs.surfaceContainer,
                     border = BorderStroke(1.dp, cs.outlineVariant),
@@ -274,7 +274,7 @@ fun NewBillTab(
                         subtotal = state.totals.subtotalPaise,
                         discount = state.totals.discountPaise,
                         roundOff = state.totals.roundOffPaise,
-                        onDiscount = { tracker.mark(); dialog = NewBillDialog.Discount(tracker.windowCenter) },
+                        onDiscount = { tracker.mark(); dialog = NewBillDialog.Discount(tracker.screenCenter) },
                         modifier = tracker.modifier
                     )
                 }
@@ -312,7 +312,7 @@ fun NewBillTab(
                 }
                 Spacer(Modifier.width(12.dp))
                 Button(
-                    onClick = { focusManager.clearFocus(); tracker.mark(); dialog = NewBillDialog.Payment(tracker.windowCenter) },
+                    onClick = { focusManager.clearFocus(); tracker.mark(); dialog = NewBillDialog.Payment(tracker.screenCenter) },
                     enabled = state.cartError == null,
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 26.dp, vertical = 8.dp),
@@ -406,7 +406,7 @@ fun NewBillTab(
 private fun PickRow(item: CatalogueItem, onClick: (Offset?) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val tracker = rememberOriginTracker()
-    Column(tracker.modifier.fillMaxWidth().clickable { tracker.mark(); onClick(tracker.windowCenter) }) {
+    Column(tracker.modifier.fillMaxWidth().clickable { tracker.mark(); onClick(tracker.screenCenter) }) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Add, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
@@ -441,7 +441,7 @@ private fun CartLineRow(line: CartLine, fresh: Boolean, onClick: (Offset?) -> Un
                 .fillMaxWidth()
                 .background(cs.background)
                 .freshGlow(fresh)
-                .clickable { tracker.mark(); onClick(tracker.windowCenter) }
+                .clickable { tracker.mark(); onClick(tracker.screenCenter) }
         ) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

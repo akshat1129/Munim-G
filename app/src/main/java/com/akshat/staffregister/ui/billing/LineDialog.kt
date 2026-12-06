@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -133,7 +134,7 @@ fun LineDialog(
     var amount by remember { mutableStateOf(selected(if (existing?.byAmount == true) paiseToInput(existing.amountPaise) else "")) }
     var showError by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(byAmount) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(byAmount) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
 
     val milliPerTyped = if (!unit.isLoose || bigUnit) 1000L else 1L
     val (line, error) = BillMath.buildLine(

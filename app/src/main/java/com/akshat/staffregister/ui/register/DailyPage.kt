@@ -183,7 +183,7 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
 
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
         ExtendedFloatingActionButton(
-            onClick = { addTracker.mark(); form = DailyForm.Add(addTracker.windowCenter) },
+            onClick = { addTracker.mark(); form = DailyForm.Add(addTracker.screenCenter) },
             icon = { Icon(Icons.Default.Add, contentDescription = null) },
             text = { Text("Add entry") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).then(addTracker.modifier)

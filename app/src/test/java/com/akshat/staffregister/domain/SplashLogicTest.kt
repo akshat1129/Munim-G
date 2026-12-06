@@ -4,27 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.ZoneId
-import java.time.ZonedDateTime
 import kotlin.random.Random
 
 class SplashLogicTest {
-    private val zone = ZoneId.of("Asia/Kolkata")
-    private fun at(day: Int, hour: Int, minute: Int = 0) =
-        ZonedDateTime.of(2026, 11, day, hour, minute, 0, 0, zone).toInstant().toEpochMilli()
-
-    @Test fun firstEverLaunchIsFull() =
-        assertEquals(SplashMode.FULL, SplashPolicy.mode(at(8, 9), 0, zone))
-
-    @Test fun reopeningSoonAfterIsShort() =
-        assertEquals(SplashMode.SHORT, SplashPolicy.mode(at(8, 10), at(8, 9), zone))
-
-    @Test fun firstOpenOfANewDayIsFull() =
-        assertEquals(SplashMode.FULL, SplashPolicy.mode(at(9, 8), at(8, 22), zone))
-
-    @Test fun longGapOnTheSameDayIsFull() =
-        assertEquals(SplashMode.FULL, SplashPolicy.mode(at(8, 15), at(8, 9), zone))
-
     @Test fun salutationFollowsTheHour() {
         assertEquals("Hello", Greetings.salutation(2))
         assertEquals("Good morning", Greetings.salutation(5))

@@ -19,8 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akshat.staffregister.core.Dates
 import com.akshat.staffregister.domain.Greetings
-import com.akshat.staffregister.domain.SplashMode
-import com.akshat.staffregister.domain.SplashPolicy
 import com.akshat.staffregister.ui.navigation.StaffNavHost
 import com.akshat.staffregister.ui.splash.EntranceSplash
 import com.akshat.staffregister.ui.theme.StaffTheme
@@ -41,13 +39,10 @@ class MainActivity : ComponentActivity() {
             intent?.getBooleanExtra(EXTRA_OPEN_BACKUP, false) == true
         if (savedInstanceState == null) handleIntent(intent)
 
-        // The entrance animation is skipped when opened from a reminder, when the system has
-        // animations turned off, and when the screen is only being recreated (rotation etc.).
-        val now = System.currentTimeMillis()
-        val splashMode: SplashMode? =
-            if (savedInstanceState != null || fromNotification || !ValueAnimator.areAnimatorsEnabled()) null
-            else SplashPolicy.mode(now, container.greetingSettings.lastShownAt)
-        if (splashMode != null) container.greetingSettings.markShown(now)
+        // The entrance plays on every open (a tap skips it). It is left out when opened from a
+        // reminder, when the system has animations turned off, and when the screen is only being
+        // recreated (rotation etc.).
+        val showSplash = savedInstanceState == null && !fromNotification && ValueAnimator.areAnimatorsEnabled()
         val greetingTitle = Greetings.title(LocalTime.now().hour, container.greetingSettings.name.value, Random.Default)
         val greetingSubtitle = Greetings.subtitle(Random.Default)
 
@@ -82,14 +77,13 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             StaffTheme(darkTheme = dark) {
-                var splashDone by rememberSaveable { mutableStateOf(splashMode == null) }
+                var splashDone by rememberSaveable { mutableStateOf(!showSplash) }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     // The app loads underneath while the entrance plays.
                     StaffNavHost(showPermissionPrompt = splashDone)
-                    if (!splashDone && splashMode != null) {
+                    if (!splashDone) {
                         EntranceSplash(
                             dark = dark,
-                            mode = splashMode,
                             title = greetingTitle,
                             subtitle = greetingSubtitle,
                             onFinished = { splashDone = true }

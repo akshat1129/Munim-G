@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,7 +102,7 @@ fun CustomerDialog(
     var adding by remember { mutableStateOf(false) }
     var book by remember { mutableStateOf(RegisterBook.MAIN) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
     val suggestions = PartyPickerLogic.suggestions(customers, recentIds, query, limit = 6)
     val typed = query.trim().replace(Regex("""\s+"""), " ")
     val sameName = customers.firstOrNull { !it.isArchived && it.name.equals(typed, ignoreCase = true) }
@@ -219,7 +220,7 @@ fun DiscountDialog(currentPaise: Long, subtotalPaise: Long, origin: Offset?, onD
     val cs = MaterialTheme.colorScheme
     var text by remember { mutableStateOf(if (currentPaise > 0) paiseToInput(currentPaise) else "") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
     val paise = if (text.isBlank()) 0L else parseRupeesToPaise(text)
     val error = when {
         paise == null -> "Enter an amount, e.g. 10"
@@ -386,7 +387,7 @@ private fun PartPaidForm(
     var mode by remember { mutableStateOf(initial?.mode ?: PaymentMode.CASH) }
     var showError by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
     val paid = parseRupeesToPaise(text)
     val payment = BillPayment.PartPaid(paid ?: 0L, mode)
     val error = if (paid == null) PaymentError.PAID_MISSING

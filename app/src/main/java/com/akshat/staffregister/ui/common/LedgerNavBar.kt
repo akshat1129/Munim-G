@@ -18,7 +18,7 @@ import com.akshat.staffregister.ui.theme.LocalLedgerColors
 @Composable
 fun LedgerNavBar(content: @Composable RowScope.() -> Unit) {
     val lc = LocalLedgerColors.current
-    // While a lateral's page turns, the bar cross-fades so the chosen lateral changes in place.
+    // While the laterals slide, the bar cross-fades so the chosen lateral changes in place.
     Column(Modifier.lateralChrome()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         NavigationBar(containerColor = lc.navBar, tonalElevation = 0.dp, content = content)

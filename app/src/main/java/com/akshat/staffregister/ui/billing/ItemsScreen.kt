@@ -137,7 +137,7 @@ fun ItemsScreen(onBack: () -> Unit) {
         floatingActionButton = {
             if (!state.showArchived) {
                 ExtendedFloatingActionButton(
-                    onClick = { addTracker.mark(); form = ItemForm.Add(addTracker.windowCenter) },
+                    onClick = { addTracker.mark(); form = ItemForm.Add(addTracker.screenCenter) },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text("Add item") },
                     modifier = addTracker.modifier
@@ -292,7 +292,7 @@ private fun ItemRow(item: CatalogueItem, categoryName: String?, onClick: (Offset
     val cs = MaterialTheme.colorScheme
     val tracker = rememberOriginTracker()
     Surface(
-        onClick = { tracker.mark(); onClick(tracker.windowCenter) },
+        onClick = { tracker.mark(); onClick(tracker.screenCenter) },
         shape = MaterialTheme.shapes.large,
         color = cs.surfaceContainer,
         border = BorderStroke(1.dp, cs.outlineVariant),

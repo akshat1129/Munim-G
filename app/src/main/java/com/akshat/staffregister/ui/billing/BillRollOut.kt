@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.LocalPageShowing
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -117,7 +118,7 @@ fun BillRollOut(
     var viewHeight by remember { mutableStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
-    BackHandler(onBack = onNewBill)
+    BackHandler(enabled = LocalPageShowing.current, onBack = onNewBill)
 
     fun stamp() {
         scope.launch { stampAlpha.animateTo(0.9f, tween(120)) }

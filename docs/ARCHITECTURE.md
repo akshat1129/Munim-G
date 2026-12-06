@@ -57,12 +57,22 @@ The app is wired by hand in `AppContainer` (no dependency injection framework), 
 - **Shared pieces** (`ui/common`): screens use the wrappers in `Controls.kt` instead of Material's
   buttons, chips and top bars, so every label stays on one line and every button reacts to a press.
   `Ledger.kt` holds the section heading, the ruled line between rows and the glow on a new row.
-- **Page turns** (`Motion.kt`): laterals, tabs, days and months change by turning the page.
-  The new page carries `turningPage` and swings down onto the old one; on Back the old one lifts
-  away. The navigation host and `AnimatedContent` only keep the old page in place (`HoldPage`)
-  while the page's own transition draws the turn. Lateral screens use a clear `Scaffold` with a
-  `lateralBody()` so the page underneath shows; their header and bottom bar cross-fade
-  (`lateralChrome()`).
+- **Slides for places, page turns for dates** (`Motion.kt`). Moving to another lateral or tab
+  slides; moving to another day or month turns the page.
+  - Laterals: the navigation host only holds the old screen in place (`HoldPage`). Each lateral's
+    `lateralBody()` slides itself in or out, and its header and bottom bar cross-fade
+    (`lateralChrome()`).
+  - Tabs are `HorizontalPager`s that keep every page built. The gold underline in `LateralTopBar`
+    follows the pager's position. Attendance's two tabs live in one screen, `AttendanceLateral`.
+  - Days and months: `AnimatedContent` with `turnDays` / `turnPages`, while the new page draws the
+    turn with `turningPage`.
+- **Pop-ups** (`GrowInDialog`) grow from the button that opened them, with the system's own dialog
+  animation turned off. Fields that open the keyboard first wait for `awaitDialogsOpen()`, so the
+  keyboard never moves a pop-up mid-growth.
+- **Smoothness:** movements wait out the slow first frame of a new page, and animation values are
+  read while drawing (in `graphicsLayer` or `drawWithContent`), not while composing, so a running
+  animation does not rebuild the screen. The `preview` build type (release settings, debug
+  signing) shows the real speed on a device: `./gradlew :app:installPreview`.
 - **Remove animations:** Compose animations follow the phone's setting on their own; timed
   sequences (the startup and the bill roll-out) check `rememberAnimationsOn()` and jump to their
   last frame when animations are off.

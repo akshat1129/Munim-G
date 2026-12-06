@@ -1,7 +1,7 @@
 package com.akshat.staffregister.ui.ledger
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
-import com.akshat.staffregister.ui.common.lateralBody
 import com.akshat.staffregister.ui.common.AnimatedAmountText
 import com.akshat.staffregister.ui.common.rememberOriginTracker
 import androidx.compose.foundation.BorderStroke
@@ -37,24 +37,19 @@ import com.akshat.staffregister.ui.common.rememberContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LedgerScreen(
-    onOpenAccount: (String) -> Unit,
-    topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit
-) {
+fun LedgerScreen(onOpenAccount: (String) -> Unit) {
     val container = rememberContainer()
     val vm: LedgerViewModel = viewModel(factory = SimpleFactory { LedgerViewModel(container) })
     val state by vm.uiState.collectAsStateWithLifecycle()
 
-    // Clear, so that while the page turns the page underneath shows; the body is the page.
+    // A page of the Attendance lateral, which supplies the header, bottom bar and background.
     Scaffold(
-        topBar = topBar,
-        bottomBar = bottomBar,
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize().lateralBody(),
+            Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
             if (!state.isLoading && state.active.isEmpty()) {

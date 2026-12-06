@@ -1,26 +1,24 @@
 package com.akshat.staffregister.ui.register
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import com.akshat.staffregister.ui.common.LocalPageShowing
+import com.akshat.staffregister.ui.common.slideToTab
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import com.akshat.staffregister.ui.common.lateralBody
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.runtime.remember
-import com.akshat.staffregister.ui.common.PageTurn
-import com.akshat.staffregister.ui.common.turnPages
-import com.akshat.staffregister.ui.common.turningPage
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.ui.common.LateralTopBar
-import com.akshat.staffregister.ui.common.horizontalSwipe
 
 private val RegisterTabs = listOf("Daily Panna", "Register", "Local")
 
@@ -33,41 +31,36 @@ fun RegisterScreen(
     onOpenBill: (String) -> Unit,
     bottomBar: @Composable () -> Unit
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    val tabTurn = remember { PageTurn() }
-    // Clear, so that while the page turns the page underneath shows; the body is the page.
+    val pager = rememberPagerState { RegisterTabs.size }
+    val scope = rememberCoroutineScope()
+    // Clear, so that while the lateral slides the one beside it shows; the body is the page.
     Scaffold(
         topBar = {
             LateralTopBar(
                 title = "Register",
                 onOpenSettings = onOpenSettings,
                 tabs = RegisterTabs,
-                selectedTab = tab,
-                onSelectTab = { tab = it }
+                selectedTab = pager.currentPage,
+                onSelectTab = { scope.launch { pager.slideToTab(it) } },
+                tabPosition = { pager.currentPage + pager.currentPageOffsetFraction }
             )
         },
         bottomBar = bottomBar,
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) { padding ->
-        Box(
-            Modifier.padding(padding).fillMaxSize().lateralBody().horizontalSwipe(
-                onSwipeLeft = { if (tab < RegisterTabs.lastIndex) tab++ },
-                onSwipeRight = { if (tab > 0) tab-- }
-            )
-        ) {
-            // The tabs turn like pages: the next one lands from the right, the one before from the left.
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = turnPages(tabTurn) { from, to -> to > from },
-                label = "registerTab"
-            ) { shown ->
-                Box(Modifier.fillMaxSize().turningPage(this, tabTurn)) {
-                    when (shown) {
-                        0 -> DailyPage(onOpenParty, onOpenBill)
-                        1 -> PartyListPage(RegisterBook.MAIN, onOpenParty, onOpenArchived)
-                        else -> PartyListPage(RegisterBook.LOCAL, onOpenParty, onOpenArchived)
-                    }
+        // The tabs slide side by side and follow the finger. All three stay ready, so a slide never
+        // waits for a page to be built.
+        HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = RegisterTabs.size - 1,
+            modifier = Modifier.padding(padding).fillMaxSize().lateralBody()
+        ) { page ->
+            CompositionLocalProvider(LocalPageShowing provides (page == pager.currentPage)) {
+                when (page) {
+                    0 -> DailyPage(onOpenParty, onOpenBill)
+                    1 -> PartyListPage(RegisterBook.MAIN, onOpenParty, onOpenArchived)
+                    else -> PartyListPage(RegisterBook.LOCAL, onOpenParty, onOpenArchived)
                 }
             }
         }

@@ -233,12 +233,12 @@ fun PartyAccountScreen(
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { firstTracker.mark(); formMode = EntryFormMode.Add(types[0], firstTracker.windowCenter) },
+                        onClick = { firstTracker.mark(); formMode = EntryFormMode.Add(types[0], firstTracker.screenCenter) },
                         shape = RoundedCornerShape(24.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(firstTracker.modifier)
                     ) { Text(types[0].label()) }
                     FilledTonalButton(
-                        onClick = { secondTracker.mark(); formMode = EntryFormMode.Add(types[1], secondTracker.windowCenter) },
+                        onClick = { secondTracker.mark(); formMode = EntryFormMode.Add(types[1], secondTracker.screenCenter) },
                         shape = RoundedCornerShape(24.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(secondTracker.modifier)
                     ) { Text(types[1].label()) }

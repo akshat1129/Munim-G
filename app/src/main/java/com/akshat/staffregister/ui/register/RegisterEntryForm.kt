@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -164,6 +165,7 @@ fun RegisterEntryForm(
     LaunchedEffect(who) {
         // A short wait lets a closing "New party" dialog hand the window back before the keypad opens.
         delay(150)
+        awaitDialogsOpen() // and lets the form finish growing open
         runCatching { if (who == null) searchFocus.requestFocus() else amountFocus.requestFocus() }
     }
 

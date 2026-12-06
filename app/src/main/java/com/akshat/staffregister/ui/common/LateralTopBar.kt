@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,6 +83,8 @@ private object HeaderMemory {
 /**
  * The header every lateral (Attendance, Register, Billing) shares: its title, the Settings gear,
  * and an optional row of tabs underneath whose gold underline slides to the chosen tab.
+ * With [tabPosition] (a pager's page, with its fraction while it is being dragged) the underline
+ * follows the pages exactly, finger and all.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +94,7 @@ fun LateralTopBar(
     tabs: List<String> = emptyList(),
     selectedTab: Int = 0,
     onSelectTab: (Int) -> Unit = {},
+    tabPosition: (() -> Float)? = null,
     extraActions: @Composable () -> Unit = {}
 ) {
     val gearTracker = rememberOriginTracker()
@@ -100,7 +102,7 @@ fun LateralTopBar(
     val newLateral = remember { HeaderMemory.lastTitle != title }
     val underline = remember { Animatable((HeaderMemory.lastTab[title] ?: selectedTab).toFloat()) }
     LaunchedEffect(selectedTab) {
-        underline.animateTo(selectedTab.toFloat(), tween(PAGE_TURN_MS, easing = FastOutSlowInEasing))
+        if (tabPosition == null) underline.animateTo(selectedTab.toFloat(), tween(SLIDE_MS, easing = SlideEasing))
     }
     SideEffect {
         HeaderMemory.lastTitle = title
@@ -131,7 +133,7 @@ fun LateralTopBar(
                         Modifier
                             .tabIndicatorLayout { measurable, constraints, positions ->
                                 if (positions.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
-                                val f = underline.value.coerceIn(0f, positions.lastIndex.toFloat())
+                                val f = (tabPosition?.invoke() ?: underline.value).coerceIn(0f, positions.lastIndex.toFloat())
                                 val i = f.toInt().coerceAtMost(positions.lastIndex)
                                 val j = (i + 1).coerceAtMost(positions.lastIndex)
                                 val t = f - i

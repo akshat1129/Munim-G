@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.akshat.staffregister.domain.SplashMode
 import com.akshat.staffregister.ui.theme.Fraunces
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -74,9 +73,8 @@ private val EaseOut = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 private val EaseIn = CubicBezierEasing(0.5f, 0f, 0.75f, 0f)
 private val CoverEase = CubicBezierEasing(0.6f, 0.05f, 0.25f, 1f)
 
-/** Length of each entrance, in milliseconds. */
+/** Length of the entrance, in milliseconds. */
 private const val FULL_MS = 2900
-private const val SHORT_MS = 760
 
 /** 0..1 progress of a step that starts at [start] ms and lasts [dur] ms, at time [t] ms. */
 private fun step(t: Float, start: Int, dur: Int, easing: Easing = LinearEasing): Float =
@@ -87,26 +85,26 @@ private fun lerp(a: Float, b: Float, f: Float) = a + (b - a) * f
 /**
  * The entrance (Phase U1, "Bahi khata").
  *
- * FULL, on the first open of the day: a red cloth account book arrives, its red-and-cream thread
- * slips off, the cover swings open, the page's ruled lines draw themselves, the date and greeting
- * are written in, the munim's "मु" seal is stamped, and the book dissolves into the app, whose red
- * header was waiting underneath. About 2.9 s.
+ * Every time the app opens: a red cloth account book arrives, its red-and-cream thread slips off,
+ * the cover swings open, the page's ruled lines draw themselves, the date and greeting are written
+ * in, the munim's "मु" seal is stamped, and the book dissolves into the app, whose red header was
+ * waiting underneath. About 2.9 s. (Until v1.14 a quick reopen got only a short seal; the owner
+ * preferred the full entrance every time, with the skip.)
  *
- * SHORT, on a quick reopen: just the red seal stamped with an ink ring, under a second.
+ * Tap anywhere to skip.
  *
- * Tap anywhere to skip. (MainActivity does not show it at all when the phone is set to remove
+ * The clock is read only while drawing (every part takes it as a function), so a frame of the
+ * entrance never recomposes anything: it only moves, fades and clips what is already there. (MainActivity does not show it at all when the phone is set to remove
  * animations, when opened from a reminder, or when the screen is only being recreated.)
  */
 @Composable
 fun EntranceSplash(
     dark: Boolean,
-    mode: SplashMode,
     title: String,
     subtitle: String,
     onFinished: () -> Unit
 ) {
-    val full = mode == SplashMode.FULL
-    val total = if (full) FULL_MS else SHORT_MS
+    val total = FULL_MS
     val clock = remember { Animatable(0f) }
     val leave = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
@@ -129,53 +127,48 @@ fun EntranceSplash(
 
     // The seal lands with a small buzz.
     LaunchedEffect(Unit) {
-        val stampAt = if (full) 2150f else 200f
+        val stampAt = 2150f
         snapshotFlow { clock.value >= stampAt }.first { it }
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    val t = clock.value
+    val t = { clock.value }
 
-    // Both entrances end by fading away to show the app beneath.
-    val fadeOut = if (full) step(t, 2500, 380) else step(t, 480, 260)
+    // It ends by fading away to show the app beneath.
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = (1f - fadeOut) * leave.value }
-            .background(if (full) (if (dark) Color(0xFF3D1111) else Ledger) else (if (dark) Color(0xFF16100D) else Paper))
+            .graphicsLayer { alpha = (1f - step(t(), 2500, 380)) * leave.value }
+            .background(if (dark) Color(0xFF3D1111) else Ledger)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish(fast = true) },
         contentAlignment = Alignment.Center
     ) {
-        if (full) {
-            Book(t, title, subtitle)
-            Text(
-                "Tap anywhere to skip",
-                color = Color(0xFFF1D9C7),
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 56.dp)
-                    .graphicsLayer {
-                        val p = step(t, 600, 400)
-                        alpha = p
-                        translationY = (1f - p) * 8.dp.toPx()
-                    }
-            )
-        } else {
-            ShortSeal(t, dark)
-        }
+        Book(t, title, subtitle)
+        Text(
+            "Tap anywhere to skip",
+            color = Color(0xFFF1D9C7),
+            fontSize = 13.sp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 56.dp)
+                .graphicsLayer {
+                    val p = step(t(), 600, 400)
+                    alpha = p
+                    translationY = (1f - p) * 8.dp.toPx()
+                }
+        )
     }
 }
 
 /** The account book, from closed with its thread to open with the greeting written in. */
 @Composable
-private fun Book(t: Float, title: String, subtitle: String) {
-    val enter = step(t, 0, 500, EaseOut)
-    val zoom = step(t, 2450, 450, EaseIn)
+private fun Book(t: () -> Float, title: String, subtitle: String) {
     Box(
         Modifier
             .size(width = 250.dp, height = 330.dp)
             .graphicsLayer {
+                val enter = step(t(), 0, 500, EaseOut)
+                val zoom = step(t(), 2450, 450, EaseIn)
                 val s = lerp(0.94f, 1f, enter) * lerp(1f, 1.6f, zoom)
                 scaleX = s
                 scaleY = s
@@ -191,9 +184,8 @@ private fun Book(t: Float, title: String, subtitle: String) {
 
 /** The first page: the date, the greeting written in, ruled lines, and the seal. */
 @Composable
-private fun Page(t: Float, title: String, subtitle: String) {
+private fun Page(t: () -> Float, title: String, subtitle: String) {
     val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())) }
-    val write = step(t, 1450, 650, EaseOut)
     Box(
         Modifier
             .fillMaxSize()
@@ -210,7 +202,7 @@ private fun Page(t: Float, title: String, subtitle: String) {
                 letterSpacing = 1.2.sp,
                 maxLines = 1,
                 modifier = Modifier.graphicsLayer {
-                    val p = step(t, 1350, 400)
+                    val p = step(t(), 1350, 400)
                     alpha = p
                     translationY = (1f - p) * 8.dp.toPx()
                 }
@@ -227,6 +219,7 @@ private fun Page(t: Float, title: String, subtitle: String) {
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .drawWithContent {
+                        val write = step(t(), 1450, 650, EaseOut)
                         clipRect(right = size.width * write) { this@drawWithContent.drawContent() }
                     }
             )
@@ -242,7 +235,7 @@ private fun Page(t: Float, title: String, subtitle: String) {
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(bottom = 3.dp)
-                                    .graphicsLayer { alpha = step(t, 1800, 350) }
+                                    .graphicsLayer { alpha = step(t(), 1800, 350) }
                             )
                         }
                         Box(
@@ -251,7 +244,7 @@ private fun Page(t: Float, title: String, subtitle: String) {
                                 .fillMaxWidth()
                                 .height(1.5.dp)
                                 .graphicsLayer {
-                                    scaleX = step(t, 1200 + i * 70, 350, EaseOut)
+                                    scaleX = step(t(), 1200 + i * 70, 350, EaseOut)
                                     transformOrigin = TransformOrigin(0f, 0.5f)
                                 }
                                 .background(RuleInk)
@@ -266,12 +259,12 @@ private fun Page(t: Float, title: String, subtitle: String) {
 
 /** The munim's round "मु" seal, stamped: big and tilted, then pressed down a little, then settled. */
 @Composable
-private fun Seal(t: Float, modifier: Modifier) {
-    val p = step(t, 2000, 450, EaseOut)
+private fun Seal(t: () -> Float, modifier: Modifier) {
     Box(
         modifier
             .size(70.dp)
             .graphicsLayer {
+                val p = step(t(), 2000, 450, EaseOut)
                 val (s, r) = if (p < 0.6f) {
                     val f = p / 0.6f
                     lerp(1.9f, 0.9f, f) to lerp(-14f, 2f, f)
@@ -293,14 +286,13 @@ private fun Seal(t: Float, modifier: Modifier) {
 
 /** The red cloth cover with its gold border and medallion; it swings open on its left edge. */
 @Composable
-private fun Cover(t: Float) {
-    val open = step(t, 850, 800, CoverEase)
+private fun Cover(t: () -> Float) {
     val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp)
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val angle = -180f * open
+                val angle = -180f * step(t(), 850, 800, CoverEase)
                 rotationY = angle
                 transformOrigin = TransformOrigin(0f, 0.5f)
                 cameraDistance = 14f * density
@@ -351,13 +343,12 @@ private fun Cover(t: Float) {
 
 /** The red-and-cream thread tied round the closed book; it slips off to the right before it opens. */
 @Composable
-private fun ThreadTie(t: Float) {
-    val off = step(t, 400, 500, EaseIn)
-    if (off >= 1f) return
+private fun ThreadTie(t: () -> Float) {
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
+                val off = step(t(), 400, 500, EaseIn)
                 translationX = off * 190.dp.toPx()
                 rotationZ = off * 10f
                 alpha = 1f - off
@@ -386,46 +377,5 @@ private fun ThreadTie(t: Float) {
                 .size(26.dp)
                 .border(5.dp, Thread, CircleShape)
         )
-    }
-}
-
-/** The quick reopen: the red seal stamped on cream with a ring of ink spreading from it. */
-@Composable
-private fun ShortSeal(t: Float, dark: Boolean) {
-    val p = step(t, 0, 340, EaseOut)
-    val ring = step(t, 180, 550, EaseOut)
-    Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val s = lerp(0.8f, 1.9f, ring)
-                    scaleX = s
-                    scaleY = s
-                    alpha = if (ring <= 0f) 0f else 0.55f * (1f - ring)
-                }
-                .drawBehind { drawCircle(Ink, radius = size.minDimension / 2 - 1.5.dp.toPx(), style = Stroke(3.dp.toPx())) }
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val (s, r) = if (p < 0.6f) {
-                        val f = p / 0.6f
-                        lerp(1.9f, 0.9f, f) to lerp(-14f, 2f, f)
-                    } else {
-                        val f = (p - 0.6f) / 0.4f
-                        lerp(0.9f, 1f, f) to lerp(2f, -6f, f)
-                    }
-                    scaleX = s
-                    scaleY = s
-                    rotationZ = r
-                    alpha = (p / 0.6f).coerceAtMost(1f)
-                }
-                .background(if (dark) Color(0xFF5C1414) else Ledger, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("मु", color = Color(0xFFF3D9A4), fontSize = 58.sp, fontWeight = FontWeight.Bold)
-        }
     }
 }

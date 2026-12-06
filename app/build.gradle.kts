@@ -15,8 +15,8 @@ android {
         applicationId = "com.akshat.staffregister"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
-        versionName = "1.13.0"
+        versionCode = 18
+        versionName = "1.14.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -32,6 +32,16 @@ android {
             optimization {
                 enable = false
             }
+        }
+        // Built like release (not debuggable, so it runs at the speed the shop phone will see) but
+        // signed with the debug key under the debug app id, so it installs over the debug app on
+        // the emulator and keeps its data. For judging how smooth the app feels.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {

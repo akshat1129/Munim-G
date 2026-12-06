@@ -1,9 +1,9 @@
 package com.akshat.staffregister.ui.attendance
 
+import androidx.compose.foundation.layout.WindowInsets
 import com.akshat.staffregister.ui.common.PageTurn
 import com.akshat.staffregister.ui.common.turnDays
 import com.akshat.staffregister.ui.common.turningPage
-import com.akshat.staffregister.ui.common.lateralBody
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -111,18 +111,18 @@ import androidx.compose.runtime.key
 @Composable
 fun AttendanceScreen(
     onOpenAccount: (String) -> Unit,
-    topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit
+    onDateRequested: () -> Unit = {}
 ) {
     val container = rememberContainer()
     val vm: AttendanceViewModel = viewModel(factory = SimpleFactory { AttendanceViewModel(container) })
     val state by vm.uiState.collectAsStateWithLifecycle()
 
-    // Show a date requested from the employee calendar or a reminder tap, but only while this
-    // screen is actually showing (the navigation host switches to this tab first).
+    // Show a date requested from the employee calendar or a reminder tap (the navigation host
+    // switches to Attendance, and [onDateRequested] brings this page into view).
     LaunchedEffect(Unit) {
         container.attendanceDateRequest.collect { requested ->
             if (requested != null) {
+                onDateRequested()
                 vm.setDate(requested)
                 container.attendanceDateRequest.value = null
             }
@@ -135,16 +135,15 @@ fun AttendanceScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    // Clear, so that while the page turns the page underneath shows; the body is the page.
+    // A page of the Attendance lateral, which supplies the header, bottom bar and background.
     Scaffold(
-        topBar = topBar,
-        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize().lateralBody(),
+            Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
             item {

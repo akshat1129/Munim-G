@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -92,7 +93,7 @@ fun ItemFormDialog(
     val nameFocus = remember { FocusRequester() }
     val cs = MaterialTheme.colorScheme
 
-    LaunchedEffect(Unit) { if (editing == null) nameFocus.requestFocus() }
+    LaunchedEffect(Unit) { if (editing == null) { awaitDialogsOpen(); nameFocus.requestFocus() } }
 
     val sameName = CatalogueRules.sameName(name, existing, excludeId = editing?.id)
 

@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.common
 
+import androidx.compose.foundation.pager.PagerState
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -7,6 +8,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -40,15 +42,27 @@ fun rememberAnimationsOn(): Boolean {
     }
 }
 
-// ----- turning pages -----
+// ----- motion: slides for places, page turns for dates -----
 //
-// Moving between laterals, between the tabs of a lateral and between days turns the page: the new
-// page swings down onto the old one, hinged on the side it comes from (the right going forward, the
-// left going back), shaded while it is still lifted. The page underneath darkens and sinks a little
-// as it is covered. Going Back, the navigation host keeps the old screen on top, so there the same
-// turn plays in reverse: the old page lifts away and the one underneath comes out of its shadow.
+// Two kinds of movement, each kept for one meaning:
+//  - Going to another place (a lateral, or a tab within one) slides: the new page comes in from the
+//    side it is on while the old one leaves the other way. Tabs are a pager, so the page also
+//    follows the finger; laterals slide when picked in the bottom bar.
+//  - Going to another date (a day, a month) turns the page: the new page swings down onto the old
+//    one, hinged on the side it comes from (the right going forward, the left going back), shaded
+//    while it is still lifted, while the page underneath darkens and sinks a little.
 
-const val PAGE_TURN_MS = 420
+/** One slide between places. Quick, and decelerating so it lands softly. */
+const val SLIDE_MS = 280
+val SlideEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * A short wait before a lateral slides in. The first frame of a lateral that was not on screen is
+ * the slow one (it is being built); waiting it out means the slide itself never skips frames.
+ */
+private const val SLIDE_DELAY_MS = 40
+
+const val PAGE_TURN_MS = 380
 
 /** How far the new page is lifted before it starts to fall, in degrees. */
 private const val LIFT_DEGREES = 84f
@@ -69,7 +83,7 @@ class PageTurn {
  * Keeps the old page drawn, unchanged, until the turn is over (a fade that stays fully opaque).
  * Use it as the exit of whatever a new page turns over.
  */
-val HoldPage: ExitTransition = fadeOut(tween(PAGE_TURN_MS), targetAlpha = 1f)
+val HoldPage: ExitTransition = fadeOut(tween(maxOf(PAGE_TURN_MS, SLIDE_MS + SLIDE_DELAY_MS)), targetAlpha = 1f)
 
 /** The transition a turning page needs from its container: no own enter, kept until the turn ends. */
 fun pageTurnTransform(clip: Boolean = false): ContentTransform =
@@ -158,32 +172,64 @@ fun Modifier.turningPage(
         .background(color)
 }
 
-/** The page a lateral screen is showing, and the turn in progress, for its body, header and bottom bar. */
-class LateralPage(val scope: AnimatedVisibilityScope, val turn: PageTurn)
+/**
+ * Which way the lateral slide in progress goes. The navigation host sets it; the laterals read it
+ * while drawing. [active] is false while a lateral animates for another reason (an account opening
+ * over it, say), so it then does not slide.
+ */
+class LateralSlide {
+    var forward: Boolean = true
+    var active: Boolean = true
+}
+
+/** The navigation scope a lateral screen is shown in, and the slide in progress. */
+class LateralPage(val scope: AnimatedVisibilityScope, val slide: LateralSlide)
 
 val LocalLateralPage = compositionLocalOf<LateralPage?> { null }
 
 /**
- * For the body of a lateral screen (between its header and the bottom bar): turns with the
- * lateral. Outside a lateral it is just the page colour.
+ * For the body of a lateral screen (between its header and the bottom bar): slides in from the
+ * side the lateral is on and out the other way. Outside a lateral it is just the page colour.
  */
 @Composable
 fun Modifier.lateralBody(): Modifier {
-    val page = LocalLateralPage.current ?: return this.background(MaterialTheme.colorScheme.background)
-    return turningPage(page.scope, page.turn)
+    val bg = MaterialTheme.colorScheme.background
+    val page = LocalLateralPage.current ?: return this.background(bg)
+    val offset by page.scope.transition.animateFloat(
+        transitionSpec = { tween(SLIDE_MS, delayMillis = SLIDE_DELAY_MS, easing = SlideEasing) },
+        label = "lateralSlide"
+    ) { state ->
+        when (state) {
+            EnterExitState.PreEnter -> 1f   // waiting at the side
+            EnterExitState.Visible -> 0f
+            EnterExitState.PostExit -> -1f  // gone to the other side
+        }
+    }
+    return this
+        .graphicsLayer {
+            if (page.slide.active) translationX = offset * size.width * (if (page.slide.forward) 1f else -1f)
+        }
+        .background(bg)
 }
 
+/** Slides a lateral's pager to [page], as a tap on its tab does. */
+suspend fun PagerState.slideToTab(page: Int) =
+    animateScrollToPage(page, animationSpec = tween(SLIDE_MS, easing = SlideEasing))
+
+/** True for the page of a pager that is showing; false for its neighbours kept ready off screen. */
+val LocalPageShowing = compositionLocalOf { true }
+
 /**
- * For a lateral's header and bottom bar: while a page turns they cross-fade with the old ones
- * instead of turning, so the title, tabs and selected lateral change smoothly and stay in place.
- * [fadeIn] = false shows the new one at once (between two tabs of the same lateral, where only the
- * gold underline moves). The old one always fades out, which matters on Back, where it is on top.
+ * For a lateral's header and bottom bar: while the body slides they cross-fade with the old ones
+ * instead of sliding, so the title, tabs and chosen lateral change smoothly and stay in place.
+ * [fadeIn] = false shows the new one at once. The old one always fades out, which matters on Back,
+ * where it is drawn on top.
  */
 @Composable
 fun Modifier.lateralChrome(fadeIn: Boolean = true): Modifier {
     val page = LocalLateralPage.current ?: return this
     val alpha by page.scope.transition.animateFloat(
-        transitionSpec = { tween(PAGE_TURN_MS / 2) },
+        transitionSpec = { tween(SLIDE_MS * 3 / 4, delayMillis = SLIDE_DELAY_MS) },
         label = "chrome"
     ) {
         when (it) {
@@ -192,5 +238,5 @@ fun Modifier.lateralChrome(fadeIn: Boolean = true): Modifier {
             EnterExitState.PostExit -> 0f
         }
     }
-    return this.graphicsLayer { if (page.turn.active) this.alpha = alpha }
+    return this.graphicsLayer { if (page.slide.active) this.alpha = alpha }
 }

@@ -64,7 +64,7 @@ fun PinGate(what: String, bottomBar: (@Composable () -> Unit)? = null, content: 
     if (!locked) {
         content()
     } else {
-        // As a lateral (Register, Billing) the lock screen turns like any other page.
+        // As a lateral (Register, Billing) the lock screen slides like any other.
         Scaffold(
             bottomBar = { bottomBar?.invoke() },
             containerColor = Color.Transparent,

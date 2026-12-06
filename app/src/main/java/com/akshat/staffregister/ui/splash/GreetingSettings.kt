@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The optional name used in the greeting, and when the entrance animation last played. */
+/** The optional name used in the greeting. */
 class GreetingSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("greeting", Context.MODE_PRIVATE)
 
@@ -16,11 +16,5 @@ class GreetingSettings(context: Context) {
         val clean = value.trim().take(30)
         prefs.edit().putString("name", clean).commit()
         _name.value = clean
-    }
-
-    val lastShownAt: Long get() = prefs.getLong("last_shown_at", 0L)
-
-    fun markShown(nowMillis: Long) {
-        prefs.edit().putLong("last_shown_at", nowMillis).commit()
     }
 }

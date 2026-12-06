@@ -8,7 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
 
 /** Where the last tapped button was, so the next screen can grow out of it. */
 class TransitionOriginHolder {
@@ -19,8 +19,8 @@ val LocalTransitionOrigin = compositionLocalOf { TransitionOriginHolder() }
 
 /** Put [modifier] on a button, then call [mark] when it is tapped, just before navigating. */
 class OriginTracker(private val holder: TransitionOriginHolder) {
-    /** Centre of the button in window pixels (used to grow dialogs). */
-    var windowCenter: Offset? = null
+    /** Centre of the button in screen pixels (used to grow dialogs, which sit in a window of their own). */
+    var screenCenter: Offset? = null
         private set
     private var fraction: TransformOrigin = TransformOrigin.Center
 
@@ -34,8 +34,8 @@ class OriginTracker(private val holder: TransitionOriginHolder) {
                 (center.y / rootSize.height).coerceIn(0f, 1f)
             )
         }
-        val w = c.positionInWindow()
-        windowCenter = Offset(w.x + c.size.width / 2f, w.y + c.size.height / 2f)
+        val w = c.positionOnScreen()
+        screenCenter = Offset(w.x + c.size.width / 2f, w.y + c.size.height / 2f)
     }
 
     fun mark() {
