@@ -14,9 +14,9 @@ import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.ui.common.LateralTopBar
 import com.akshat.staffregister.ui.common.horizontalSwipe
 
-private val RegisterTabs = listOf("Daily page", "Register", "Local")
+private val RegisterTabs = listOf("Daily Panna", "Register", "Local")
 
-/** The Register lateral: the Daily page, the main Register and the Local register. */
+/** The Register lateral: the Daily Panna, the main Register and the Local register. */
 @Composable
 fun RegisterScreen(
     onOpenSettings: () -> Unit,

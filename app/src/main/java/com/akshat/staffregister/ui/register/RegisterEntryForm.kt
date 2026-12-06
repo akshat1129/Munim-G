@@ -286,7 +286,7 @@ fun RegisterEntryForm(
                             when {
                                 err != null -> Text(err)
                                 paise != null && party != null -> Text(previewSentence(party, current, paise + discount, settledNow, editing))
-                                paise != null && oneOff != null -> Text("Kept on the daily page only.")
+                                paise != null && oneOff != null -> Text("Kept on the Daily Panna only.")
                             }
                         },
                         modifier = Modifier.fillMaxWidth().focusRequester(amountFocus)
@@ -321,7 +321,7 @@ fun RegisterEntryForm(
                                 Text("Settled today", style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     if (oneOff != null) "A name that is not saved is always settled the same day."
-                                    else "Paid at once: stays on the daily page and does not change the balance.",
+                                    else "Paid at once: stays on the Daily Panna and does not change the balance.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -86,7 +86,7 @@ before sign-in works; everything else runs without it.
 
 The app is built in small phases, each with its own tests:
 
-- **Done:** Attendance and staff wage ledger; Register (daily page, account books, settlements);
+- **Done:** Attendance and staff wage ledger; Register (the Daily Panna, account books, settlements);
   optional PIN lock and Drive backup; the Billing price list; bills paid by cash, UPI or on
   credit, with credit bills linked to the Register; receipt printing and bill images; editing a
   recent bill; masking the register totals; a visual refresh of the whole app in the style of a

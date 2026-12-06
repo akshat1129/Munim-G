@@ -394,8 +394,8 @@ fun NewBillTab(
                     }
                 }
             },
-            dayLabel = editing?.let { if (it.billDate == Dates.today()) "today's daily page" else "the daily page of " + Dates.compact(it.billDate) }
-                ?: "today's daily page",
+            dayLabel = editing?.let { if (it.billDate == Dates.today()) "today's Daily Panna" else "the Daily Panna of " + Dates.compact(it.billDate) }
+                ?: "today's Daily Panna",
             initial = editing?.payment
         )
     }

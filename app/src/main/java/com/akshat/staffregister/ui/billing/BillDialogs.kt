@@ -270,8 +270,8 @@ fun PaymentDialog(
     onDismiss: () -> Unit,
     onChooseCustomer: (PaymentStep) -> Unit,
     onPay: (BillPayment) -> Unit,
-    /** Which daily page the credit goes on: "today's daily page", or the bill's own day for an edit. */
-    dayLabel: String = "today's daily page",
+    /** Which daily page the credit goes on: "today's Daily Panna", or the bill's own day for an edit. */
+    dayLabel: String = "today's Daily Panna",
     /** How the bill was paid before an edit, to fill in the part payment (scope 9.5). */
     initial: BillPayment? = null
 ) {
@@ -351,7 +351,7 @@ fun PaymentDialog(
     }
 }
 
-/** "On credit: ₹250. Goes on today's daily page, in Ramesh Kumar's account in the Main register." */
+/** "On credit: ₹250. Goes on today's Daily Panna, in Ramesh Kumar's account in the Main register." */
 @Composable
 private fun CreditDestination(party: PartySummary, creditPaise: Long, dayLabel: String) {
     val cs = MaterialTheme.colorScheme

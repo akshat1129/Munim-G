@@ -121,7 +121,7 @@ fun SetOffDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "One amount comes off both sides: what ${sides.customer.name} owes the shop, and what the shop owes " +
-                        "${sides.supplier.name}. No cash changes hands, so the daily page totals do not change.",
+                        "${sides.supplier.name}. No cash changes hands, so the Daily Panna totals do not change.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
