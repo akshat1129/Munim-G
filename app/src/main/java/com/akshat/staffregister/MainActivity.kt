@@ -2,6 +2,7 @@ package com.akshat.staffregister
 
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -32,6 +33,12 @@ import androidx.compose.material3.MaterialTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Phones stay upright: sideways there is too little height for the lists.
+        // Tablets (and an unfolded foldable) may turn freely. Checked on every
+        // create, so folding or unfolding a phone picks the right rule.
+        requestedOrientation =
+            if (resources.configuration.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as StaffApp).container
