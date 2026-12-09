@@ -1,5 +1,8 @@
 package com.akshat.staffregister.ui.splash
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -143,7 +146,12 @@ fun EntranceSplash(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish(fast = true) },
         contentAlignment = Alignment.Center
     ) {
-        Book(t, title, subtitle)
+        // The book is a drawn object of a fixed size, so its writing keeps its designed size even
+        // when the phone's font is set larger (Phase U2); otherwise the date and lines are cut off.
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 1f)) {
+            Book(t, title, subtitle)
+        }
         Text(
             "Tap anywhere to skip",
             color = Color(0xFFF1D9C7),

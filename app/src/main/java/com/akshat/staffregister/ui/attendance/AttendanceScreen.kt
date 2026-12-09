@@ -1,5 +1,11 @@
 package com.akshat.staffregister.ui.attendance
 
+import com.akshat.staffregister.ui.common.textsFit
+import androidx.compose.ui.platform.LocalConfiguration
+import com.akshat.staffregister.ui.common.WorkDatePickerDialog
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.SideOrBelow
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.layout.WindowInsets
 import com.akshat.staffregister.ui.common.PageTurn
 import com.akshat.staffregister.ui.common.turnDays
@@ -142,6 +148,9 @@ fun AttendanceScreen(
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets(0)
     ) { padding ->
+        // The table squeezes "Not marked" below three quarters of its size: use the stacked rows.
+        val chipRoom = (LocalConfiguration.current.screenWidthDp.dp - 98.dp) / 3.2f - 16.dp
+        val compact = !textsFit(listOf("Not marked"), LocalTextStyle.current.copy(fontSize = 12.sp), chipRoom)
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
@@ -178,7 +187,9 @@ fun AttendanceScreen(
                     )
                 }
             }
-            item { HeaderRow() }
+            // Very large text on a narrow phone: each row puts its two halves under the name, each
+            // with its own label, instead of squeezing them into table columns (Phase U2).
+            item { if (!compact) HeaderRow() }
             item {
                 // Each day is a page: the next day lands from the right, the day before from the left.
                 AnimatedContent(
@@ -192,6 +203,7 @@ fun AttendanceScreen(
                             key(row.employeeId) {
                                 AttendanceRowCard(
                                     row = row,
+                                    compact = compact,
                                     onCycle = { half -> vm.cycleStatus(row.employeeId, half) },
                                     onLedger = { onOpenAccount(row.employeeId) }
                                 )
@@ -236,7 +248,7 @@ fun AttendanceScreen(
     }
 
     if (showPicker) {
-        DatePickerHost(
+        WorkDatePickerDialog(
             initial = state.date,
             onPick = { vm.setDate(it) },
             onDismiss = { showPicker = false }
@@ -258,26 +270,34 @@ private fun DaySummary(state: AttendanceUiState, onAllPresent: () -> Unit) {
         border = BorderStroke(1.dp, cs.outlineVariant),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                DayCount(state.presentCount, "Present", lc.moneyIn)
-                DayCount(state.absentCount, "Absent", lc.moneyOut)
-                if (state.unmarkedCount > 0) DayCount(state.unmarkedCount, "Not marked", cs.onSurfaceVariant)
+        // The button moves under the counts when they do not fit side by side (large fonts, narrow phones).
+        SideOrBelow(
+            Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            main = {
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    DayCount(state.presentCount, "Present", lc.moneyIn, Modifier.weight(1f, fill = false))
+                    DayCount(state.absentCount, "Absent", lc.moneyOut, Modifier.weight(1f, fill = false))
+                    if (state.unmarkedCount > 0) {
+                        DayCount(state.unmarkedCount, "Not marked", cs.onSurfaceVariant, Modifier.weight(1f, fill = false))
+                    }
+                }
+            },
+            side = {
+                OutlinedButton(
+                    onClick = onAllPresent,
+                    enabled = state.unmarkedCount > 0,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text("All present")
+                }
             }
-            OutlinedButton(
-                onClick = onAllPresent,
-                enabled = state.unmarkedCount > 0,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Text("All present")
-            }
-        }
+        )
     }
 }
 
 @Composable
-private fun DayCount(count: Int, label: String, color: Color) {
-    Column {
+private fun DayCount(count: Int, label: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
         AnimatedContent(
             targetState = count,
             transitionSpec = {
@@ -287,14 +307,12 @@ private fun DayCount(count: Int, label: String, color: Color) {
             },
             label = "dayCount"
         ) { n ->
-            Text("$n", style = MoneyStyle.copy(fontSize = 26.sp), color = color, maxLines = 1)
+            FitText("$n", style = MoneyStyle.copy(fontSize = 26.sp), color = color)
         }
-        Text(
+        FitText(
             label.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -309,9 +327,9 @@ private fun HeaderRow() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("EMPLOYEE", Modifier.weight(1.2f), style = style, color = color, maxLines = 1)
-            Text("FIRST HALF", Modifier.weight(1f), style = style, color = color, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-            Text("SECOND HALF", Modifier.weight(1f), style = style, color = color, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+            FitText("EMPLOYEE", Modifier.weight(1.2f), style = style, color = color)
+            FitText("FIRST HALF", Modifier.weight(1f), style = style, color = color, textAlign = TextAlign.Center)
+            FitText("SECOND HALF", Modifier.weight(1f), style = style, color = color, textAlign = TextAlign.Center)
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.primary))
     }
@@ -320,12 +338,44 @@ private fun HeaderRow() {
 @Composable
 private fun AttendanceRowCard(
     row: AttendanceRow,
+    compact: Boolean,
     onCycle: (Half) -> Unit,
     onLedger: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
     val walletTracker = rememberOriginTracker()
+    if (compact) {
+        Column(modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = 16.dp, top = 8.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(row.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!row.wageSet) Text("Wage not set", color = cs.error, fontSize = 11.sp)
+                }
+                IconButton(onClick = { walletTracker.mark(); onLedger() }, modifier = walletTracker.modifier) {
+                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Open ledger for ${row.name}", tint = cs.primary)
+                }
+            }
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(Half.FIRST to "First half", Half.SECOND to "Second half").forEach { (half, label) ->
+                    Column(Modifier.weight(1f)) {
+                        FitText(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+                        )
+                        StatusChip(if (half == Half.FIRST) row.first else row.second, Modifier.fillMaxWidth()) { onCycle(half) }
+                    }
+                }
+            }
+            LedgerRule()
+        }
+        return
+    }
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 10.dp),
@@ -415,35 +465,15 @@ private fun StatusChip(status: AttendanceStatus?, modifier: Modifier, onClick: (
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
+        FitText(
             status.cellLabel(),
             color = fg,
-            fontSize = if (status == null) 11.sp else 14.sp,
+            style = LocalTextStyle.current.copy(fontSize = if (status == null) 12.sp else 14.sp),
             fontWeight = if (status == null) FontWeight.Normal else FontWeight.SemiBold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            minScale = 0.6f,
+            modifier = Modifier.padding(horizontal = 8.dp)
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DatePickerHost(initial: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = Dates.parse(initial).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let {
-                    onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
-                }
-                onDismiss()
-            }) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    ) {
-        DatePicker(state = state)
     }
 }
 

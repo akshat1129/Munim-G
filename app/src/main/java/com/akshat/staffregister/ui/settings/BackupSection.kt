@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.settings
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -129,7 +129,7 @@ fun BackupSection() {
     }
 
     message?.let {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { message = null },
             text = { Text(it) },
             confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } }
@@ -137,7 +137,7 @@ fun BackupSection() {
     }
 
     pending?.let { snapshot ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { pending = null },
             title = { Text("Restore this backup?") },
             text = {

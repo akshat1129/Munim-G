@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import com.akshat.staffregister.core.formatInr
-import com.akshat.staffregister.ui.theme.Fraunces
 import kotlin.math.roundToLong
 
 /** Values that arrive this soon after the screen appears are loading, so they are shown at once. */
@@ -32,7 +31,8 @@ fun AnimatedAmountText(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     fontWeight: FontWeight? = null,
-    color: Color = Color.Unspecified
+    color: Color = Color.Unspecified,
+    textAlign: TextAlign? = null
 ) {
     var shown by remember { mutableLongStateOf(paise) }
     val progress = remember { Animatable(0f) }
@@ -52,14 +52,14 @@ fun AnimatedAmountText(
         shown = paise
     }
 
-    // Money is always set in Fraunces with figures of equal width, so a rolling total doesn't jiggle.
-    Text(
+    // Money is always set in Fraunces with figures of equal width, so a rolling total doesn't jiggle,
+    // and shrinks to fit rather than being cut off (Phase U2).
+    MoneyText(
         formatInr(shown),
         modifier = modifier,
-        style = style.copy(fontFamily = Fraunces, fontFeatureSettings = "tnum"),
-        fontWeight = fontWeight ?: style.fontWeight?.takeIf { it >= FontWeight.SemiBold } ?: FontWeight.SemiBold,
+        style = style,
+        fontWeight = fontWeight,
         color = color,
-        maxLines = 1,
-        softWrap = false
+        textAlign = textAlign
     )
 }

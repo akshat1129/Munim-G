@@ -50,7 +50,12 @@ fun SectionHeading(title: String, modifier: Modifier = Modifier, trailing: Strin
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (trailing != null) {
-                Text(trailing, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                FitText(
+                    trailing,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp).maxWidthFraction(0.6f)
+                )
             }
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(lc.gold))

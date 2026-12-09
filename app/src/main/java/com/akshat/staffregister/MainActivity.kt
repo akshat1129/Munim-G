@@ -43,8 +43,11 @@ class MainActivity : ComponentActivity() {
         // reminder, when the system has animations turned off, and when the screen is only being
         // recreated (rotation etc.).
         val showSplash = savedInstanceState == null && !fromNotification && ValueAnimator.areAnimatorsEnabled()
-        val greetingTitle = Greetings.title(LocalTime.now().hour, container.greetingSettings.name.value, Random.Default)
-        val greetingSubtitle = Greetings.subtitle(Random.Default)
+        val greetings = container.greetingSettings
+        val firstOpen = greetings.firstOpen
+        val greetingTitle = Greetings.title(LocalTime.now().hour, greetings.name.value, Random.Default, firstOpen)
+        val greetingSubtitle = Greetings.subtitle(Random.Default, firstOpen)
+        greetings.markOpened()
 
         val themeSettings = container.themeSettings
         // Paint the window in the chosen theme before the first frame, so nothing flashes white.

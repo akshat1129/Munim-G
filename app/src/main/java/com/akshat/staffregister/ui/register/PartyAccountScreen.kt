@@ -1,5 +1,11 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import com.akshat.staffregister.ui.common.LedgerRule
+import com.akshat.staffregister.ui.common.MoneyText
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.maxWidthFraction
+import com.akshat.staffregister.ui.theme.LocalLedgerColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import com.akshat.staffregister.ui.common.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -277,7 +282,7 @@ fun PartyAccountScreen(
                 Column(Modifier.animateItem()) {
                     // A credit bill's entries cannot be changed here: they open the bill.
                     EntryRow(row, onClick = { row.entry.billId?.let(onOpenBill) ?: run { actionEntry = row.entry } })
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+                    LedgerRule()
                 }
             }
         }
@@ -445,7 +450,7 @@ fun PartyAccountScreen(
 
     if (showArchive && party != null) {
         val balance = state.balancePaise
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showArchive = false },
             title = { Text("Archive ${party.name}?") },
             text = {
@@ -474,7 +479,7 @@ fun PartyAccountScreen(
     if (deleteStep == 1 && preview != null && party != null && preview.creditBills > 0) {
         // Scope 14: a party with credit bills cannot be deleted; the bills would lose their entries.
         val bills = if (preview.creditBills == 1) "1 credit bill is" else "${preview.creditBills} credit bills are"
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { closeDelete() },
             title = { Text("${party.name} cannot be deleted") },
             text = {
@@ -491,7 +496,7 @@ fun PartyAccountScreen(
     } else if (deleteStep == 1 && preview != null && party != null) {
         val balance = preview.balancePaise
         val confirmations = RegisterRules.deleteConfirmations(balance)
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { closeDelete() },
             title = { Text("Delete ${party.name} permanently?") },
             text = {
@@ -539,7 +544,7 @@ fun PartyAccountScreen(
     // ----- permanent delete: step 2 (money is outstanding: state it again and type the name) -----
     if (deleteStep == 2 && preview != null && party != null) {
         val matches = typedName.trim().equals(party.name.trim(), ignoreCase = true)
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { closeDelete() },
             title = { Text("Type the name to confirm") },
             text = {
@@ -576,7 +581,7 @@ fun PartyAccountScreen(
 
     if (showUnlink && party != null) {
         val other = state.linked
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showUnlink = false },
             title = { Text("Unlink ${other?.name ?: ""}?") },
             text = {
@@ -591,7 +596,7 @@ fun PartyAccountScreen(
     }
 
     error?.let {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { vm.clearError() },
             text = { Text(it) },
             confirmButton = { TextButton(onClick = { vm.clearError() }) { Text("OK") } }
@@ -646,17 +651,20 @@ private fun EntryRow(row: PartyEntryRow, onClick: () -> Unit) {
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
+        // Money received in green and paid out in red, as on the Daily Panna (Phase U2).
+        val lc = LocalLedgerColors.current
+        Column(Modifier.padding(start = 12.dp).maxWidthFraction(0.5f), horizontalAlignment = Alignment.End) {
+            MoneyText(
                 (if (e.signedAmountPaise > 0) "+" else "") + formatInr(e.signedAmountPaise),
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
                 color = when {
                     e.settledToday -> cs.onSurfaceVariant
-                    e.signedAmountPaise < 0 -> cs.primary
+                    e.type == RegisterEntryType.PAYMENT_RECEIVED -> lc.moneyIn
+                    e.type == RegisterEntryType.PAYMENT_MADE -> lc.moneyOut
                     else -> cs.onSurface
                 }
             )
-            Text("Balance ${formatInr(row.runningPaise)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            FitText("Balance ${formatInr(row.runningPaise)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
     }
 }

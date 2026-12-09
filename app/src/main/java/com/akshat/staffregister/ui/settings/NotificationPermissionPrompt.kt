@@ -1,10 +1,10 @@
 package com.akshat.staffregister.ui.settings
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import com.akshat.staffregister.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +26,7 @@ fun NotificationPermissionPrompt() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     if (show) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { settings.permissionPrompted = true; show = false },
             title = { Text("Allow reminders?") },
             text = {

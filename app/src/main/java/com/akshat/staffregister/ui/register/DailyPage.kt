@@ -1,5 +1,13 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.amountsFit
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.MoneyText
+import com.akshat.staffregister.ui.common.maxWidthFraction
 import com.akshat.staffregister.ui.common.PageTurn
 import com.akshat.staffregister.ui.common.turnDays
 import com.akshat.staffregister.ui.common.turningPage
@@ -124,7 +132,13 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
                 label = "dailyDay",
                 modifier = Modifier.weight(1f)
             ) { s ->
-                LazyColumn(Modifier.fillMaxSize().turningPage(this, dayTurn), contentPadding = PaddingValues(bottom = 104.dp)) {
+                val listState = rememberLazyListState()
+                // A new entry lands at the top: bring it into view if the page was scrolled down.
+                val newest = s.rows.firstOrNull()?.entry?.id
+                LaunchedEffect(newest, justAdded) {
+                    if (newest != null && newest == justAdded && listState.firstVisibleItemIndex > 0) listState.animateScrollToItem(0)
+                }
+                LazyColumn(Modifier.fillMaxSize().turningPage(this, dayTurn), state = listState, contentPadding = PaddingValues(bottom = 104.dp)) {
                     item {
                         Surface(
                             shape = MaterialTheme.shapes.large,
@@ -132,10 +146,26 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
                             border = BorderStroke(1.dp, cs.outlineVariant),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                         ) {
-                            Row(Modifier.height(IntrinsicSize.Min)) {
-                                DayTotal("Money in", s.totals.moneyInPaise, lc.moneyIn, Modifier.weight(1f))
-                                VerticalDivider(color = cs.outlineVariant)
-                                DayTotal("Money out", s.totals.moneyOutPaise, lc.moneyOut, Modifier.weight(1f))
+                            // Side by side while both amounts fit at a readable size; one above the other when not.
+                            BoxWithConstraints {
+                                val sideBySide = amountsFit(
+                                    listOf(formatInr(s.totals.moneyInPaise), formatInr(s.totals.moneyOutPaise)),
+                                    DayTotalStyle(),
+                                    (maxWidth - 1.dp) / 2 - 32.dp
+                                )
+                                if (sideBySide) {
+                                    Row(Modifier.height(IntrinsicSize.Min)) {
+                                        DayTotal("Money in", s.totals.moneyInPaise, lc.moneyIn, Modifier.weight(1f))
+                                        VerticalDivider(color = cs.outlineVariant)
+                                        DayTotal("Money out", s.totals.moneyOutPaise, lc.moneyOut, Modifier.weight(1f))
+                                    }
+                                } else {
+                                    Column {
+                                        DayTotal("Money in", s.totals.moneyInPaise, lc.moneyIn, Modifier.fillMaxWidth())
+                                        HorizontalDivider(color = cs.outlineVariant)
+                                        DayTotal("Money out", s.totals.moneyOutPaise, lc.moneyOut, Modifier.fillMaxWidth())
+                                    }
+                                }
                             }
                         }
                     }
@@ -246,10 +276,13 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
 @Composable
 private fun DayTotal(label: String, paise: Long, color: Color, modifier: Modifier) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AnimatedAmountText(paise, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp), color = color)
+        FitText(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AnimatedAmountText(paise, style = DayTotalStyle(), color = color)
     }
 }
+
+@Composable
+private fun DayTotalStyle() = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)
 
 /** One line of the daily page: name, kind (and note), amount and where it went. */
 @Composable
@@ -260,7 +293,7 @@ private fun DailyRow(row: DailyEntry, fresh: Boolean, onClick: () -> Unit, modif
     Column(modifier.fillMaxWidth().freshGlow(fresh).clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (e.billId != null) BillMark()
                     Text(
@@ -275,16 +308,15 @@ private fun DailyRow(row: DailyEntry, fresh: Boolean, onClick: () -> Unit, modif
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
+            Column(Modifier.padding(start = 12.dp).maxWidthFraction(0.5f), horizontalAlignment = Alignment.End) {
+                MoneyText(
                     formatInr(abs(e.signedAmountPaise)),
                     style = MoneyStyle.copy(fontSize = 19.sp),
                     color = when (e.type) {
                         RegisterEntryType.PAYMENT_RECEIVED -> lc.moneyIn
                         RegisterEntryType.PAYMENT_MADE -> lc.moneyOut
                         else -> cs.onSurface
-                    },
-                    maxLines = 1
+                    }
                 )
                 DailyTagChip(dailyTag(e.settledToday, row.book), Modifier.padding(top = 4.dp))
             }
@@ -303,6 +335,6 @@ private fun DailyTagChip(tag: String, modifier: Modifier = Modifier) {
         else -> cs.secondaryContainer to cs.onSecondaryContainer
     }
     Surface(shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier) {
-        Text(tag, color = fg, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
+        FitText(tag, color = fg, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
     }
 }

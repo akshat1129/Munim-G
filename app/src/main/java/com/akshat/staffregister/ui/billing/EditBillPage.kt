@@ -1,12 +1,12 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -99,7 +99,7 @@ fun EditBillPage(
     }
 
     if (confirmLeave) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { confirmLeave = false },
             title = { Text("Leave without saving?") },
             text = { Text("Your changes to Bill #${editing?.number ?: ""} are not saved. The bill stays as it was.") },

@@ -1,8 +1,8 @@
 package com.akshat.staffregister.ui.settings
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,7 +31,7 @@ fun GreetingNameRow() {
 
     if (editing) {
         var text by remember { mutableStateOf(name) }
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { editing = false },
             title = { Text("Greeting name") },
             text = {

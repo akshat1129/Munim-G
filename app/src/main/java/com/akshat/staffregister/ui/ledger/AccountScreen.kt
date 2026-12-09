@@ -1,5 +1,12 @@
 package com.akshat.staffregister.ui.ledger
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import com.akshat.staffregister.ui.common.SectionHeading
+import com.akshat.staffregister.ui.common.LedgerRule
+import com.akshat.staffregister.ui.common.MoneyText
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.maxWidthFraction
+import com.akshat.staffregister.ui.theme.LocalLedgerColors
 import com.akshat.staffregister.ui.common.PageTurn
 import com.akshat.staffregister.ui.common.turnPages
 import com.akshat.staffregister.ui.common.turningPage
@@ -38,7 +45,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import com.akshat.staffregister.ui.common.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -334,7 +340,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
                             SummaryLine("Brought forward", formatInr(state.summary.openingPaise))
                             SummaryLine("Wages earned", formatInr(state.summary.wagesEarnedPaise))
                             SummaryLine("Paid out", formatInr(state.summary.paidPaise))
-                            HorizontalDivider()
+                            LedgerRule()
                             SummaryLine("Carried forward", formatInr(state.summary.closingPaise), bold = true)
                         }
                     }
@@ -361,11 +367,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
                 // ----- activity: date scope + type filter -----
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        Text(
-                            "Activity",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-                        )
+                        SectionHeading("Activity", modifier = Modifier.padding(bottom = 8.dp))
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -440,7 +442,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
                                 if (row.isManual) actionRow = row else onOpenDate(row.date)
                             }
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+                        LedgerRule()
                     }
                 }
             }
@@ -540,7 +542,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
             balance < 0 -> "${employee.name} has an advance of ${formatInr(-balance)} that has not been worked off yet."
             else -> null
         }
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showDeactivate = false },
             title = { Text("Deactivate ${employee.name}?") },
             text = {
@@ -574,7 +576,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
             balance < 0 -> "Balance: ${employee.name} has an advance of ${formatInr(-balance)} not yet worked off. Deleting erases that record."
             else -> "Balance: ₹0, fully settled."
         }
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { closeDelete() },
             title = { Text("Delete ${employee.name} permanently?") },
             text = {
@@ -611,7 +613,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
     // ----- permanent delete: step 2 (type the name) -----
     if (deleteStep == 2 && employee != null) {
         val matches = typedName.trim().equals(employee.name.trim(), ignoreCase = true)
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { closeDelete() },
             title = { Text("Type the name to confirm") },
             text = {
@@ -640,7 +642,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
     }
 
     error?.let {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { vm.clearError() },
             text = { Text(it) },
             confirmButton = { TextButton(onClick = { vm.clearError() }) { Text("OK") } }
@@ -648,7 +650,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
     }
 
     infoMessage?.let {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { infoMessage = null },
             text = { Text(it) },
             confirmButton = { TextButton(onClick = { infoMessage = null }) { Text("OK") } }
@@ -663,9 +665,14 @@ private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun SummaryLine(label: String, value: String, bold: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
-        Text(value, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+        MoneyText(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(start = 12.dp).maxWidthFraction(0.55f)
+        )
     }
 }
 
@@ -673,6 +680,7 @@ private fun SummaryLine(label: String, value: String, bold: Boolean = false) {
 private fun HistoryRow(row: LedgerDisplayRow, onClick: () -> Unit) {
     val credit = row.signedAmountPaise >= 0
     val cs = MaterialTheme.colorScheme
+    val lc = LocalLedgerColors.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -685,13 +693,14 @@ private fun HistoryRow(row: LedgerDisplayRow, onClick: () -> Unit) {
                 color = cs.onSurfaceVariant
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
+        // Wages earned in green, money paid out in red: the same colours as everywhere else (Phase U2).
+        Column(Modifier.padding(start = 12.dp).maxWidthFraction(0.5f), horizontalAlignment = Alignment.End) {
+            MoneyText(
                 (if (credit) "+" else "") + formatInr(row.signedAmountPaise),
-                fontWeight = FontWeight.SemiBold,
-                color = if (credit) cs.primary else cs.error
+                style = MaterialTheme.typography.titleMedium,
+                color = if (credit) lc.moneyIn else lc.moneyOut
             )
-            Text("Balance ${formatInr(row.runningPaise)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            FitText("Balance ${formatInr(row.runningPaise)}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
     }
 }

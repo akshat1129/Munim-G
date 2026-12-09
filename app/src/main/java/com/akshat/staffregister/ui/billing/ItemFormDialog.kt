@@ -1,5 +1,8 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import com.akshat.staffregister.ui.common.DialogButtons
+import androidx.compose.ui.text.style.TextOverflow
 import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import com.akshat.staffregister.ui.common.FilterChip
 import androidx.compose.material3.Icon
@@ -129,7 +131,7 @@ fun ItemFormDialog(
                     value = name,
                     onValueChange = { name = it; if (error == ItemDraftError.NAME_MISSING) error = null },
                     label = { Text("Name") },
-                    placeholder = { Text("e.g. Sugar (loose), Rice 25 kg bag") },
+                    placeholder = { Text("e.g. Sugar (loose), Rice 25 kg bag", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     isError = error == ItemDraftError.NAME_MISSING,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
@@ -175,7 +177,7 @@ fun ItemFormDialog(
                         value = packLabel,
                         onValueChange = { packLabel = it; if (error == ItemDraftError.PACK_LABEL_MISSING) error = null },
                         label = { Text("Pack is a") },
-                        placeholder = { Text("bag, tin, box …") },
+                        placeholder = { Text("bag, tin, box …", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = error == ItemDraftError.PACK_LABEL_MISSING,
                         supportingText = { if (error == ItemDraftError.PACK_LABEL_MISSING) Text("Say what the pack is, e.g. bag") },
@@ -228,10 +230,7 @@ fun ItemFormDialog(
                     }
                 }
 
-                Row(
-                    Modifier.fillMaxWidth().padding(top = if (editing == null) 16.dp else 0.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
+                DialogButtons(Modifier.fillMaxWidth().padding(top = if (editing == null) 16.dp else 0.dp)) {
                     TextButton(onClick = onDismiss) { Text(if (added > 0) "Done" else "Cancel") }
                     if (editing == null) {
                         TextButton(onClick = {
@@ -285,7 +284,7 @@ fun CategoryNameDialog(
     val focus = remember { FocusRequester() }
     val problem = CatalogueRules.categoryNameError(name, categories, excludeId)
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -293,7 +292,7 @@ fun CategoryNameDialog(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text("Category name") },
-                placeholder = { Text("e.g. Grains, Oil, Spices") },
+                placeholder = { Text("e.g. Grains, Oil, Spices", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 singleLine = true,
                 isError = (tried && problem != null) || problem == CategoryNameError.DUPLICATE,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),

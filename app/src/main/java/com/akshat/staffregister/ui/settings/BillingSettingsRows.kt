@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.settings
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import androidx.compose.ui.text.style.TextOverflow
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -20,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +83,7 @@ fun ShopDetailsRows() {
         var address by remember { mutableStateOf(shop.address) }
         var phone by remember { mutableStateOf(shop.phone) }
         var footer by remember { mutableStateOf(shop.footer) }
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { editing = false },
             title = { Text("Shop details") },
             text = {
@@ -105,7 +106,7 @@ fun ShopDetailsRows() {
                     )
                     OutlinedTextField(
                         value = footer, onValueChange = { footer = it.take(ShopDetails.MAX_LINE) }, singleLine = true,
-                        label = { Text("Bill footer") }, placeholder = { Text("Thank you, visit again") },
+                        label = { Text("Bill footer") }, placeholder = { Text("Thank you, visit again", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
                     )
                 }
@@ -181,7 +182,7 @@ fun PrinterRows() {
     }
 
     if (choosingPaper) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { choosingPaper = false },
             title = { Text("Paper width") },
             text = {
@@ -209,7 +210,7 @@ private fun PrinterPickerDialog(
     onOpenAppSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Choose the printer") },
         text = {
@@ -302,7 +303,7 @@ fun BillImageRows() {
 
     if (editingFolder) {
         var text by remember { mutableStateOf(config.folder) }
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { editingFolder = false },
             title = { Text("Folder name") },
             text = {

@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.security
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import androidx.compose.ui.graphics.Color
 import com.akshat.staffregister.ui.common.lateralBody
 import android.app.Activity
@@ -24,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
 import com.akshat.staffregister.ui.common.FilledTonalButton
 import androidx.compose.material3.Icon
 import com.akshat.staffregister.ui.common.IconButton
@@ -167,7 +167,7 @@ private fun PinPad(lock: PinLock, what: String) {
     if (showForgot) {
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         val secure = keyguard.isDeviceSecure
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showForgot = false },
             title = { Text("Forgot the PIN?") },
             text = {
@@ -238,7 +238,7 @@ fun SetPinDialog(
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -270,7 +270,7 @@ fun SetPinDialog(
 fun RemovePinDialog(check: (String) -> Boolean, onDismiss: () -> Unit, onRemove: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Remove the PIN?") },
         text = {

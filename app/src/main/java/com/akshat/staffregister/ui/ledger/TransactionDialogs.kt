@@ -1,5 +1,8 @@
 package com.akshat.staffregister.ui.ledger
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import com.akshat.staffregister.ui.common.DialogButtons
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.ui.geometry.Offset
@@ -19,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.akshat.staffregister.ui.common.FilterChip
 import androidx.compose.material3.Icon
@@ -114,10 +116,10 @@ fun TransactionFormDialog(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Note (optional)") },
-                    placeholder = { Text("e.g. part payment, cash request") },
+                    placeholder = { Text("e.g. part payment, cash request", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true
                 )
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
+                DialogButtons(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     TextButton(onClick = {
                         val paise = parseRupeesToPaise(amount)
@@ -139,7 +141,7 @@ fun TransactionFormDialog(
 
 @Composable
 fun NegativeBalanceDialog(text: String, onGoBack: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onGoBack,
         title = { Text("Balance will go negative") },
         text = { Text(text) },
@@ -150,7 +152,7 @@ fun NegativeBalanceDialog(text: String, onGoBack: () -> Unit, onConfirm: () -> U
 
 @Composable
 fun DeleteTransactionDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete this entry?") },
         text = { Text(text) },

@@ -70,22 +70,29 @@ fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.96f):
 
 /**
  * Lays [content] out on one line. If it is wider than the room it is given, it is scaled down to
- * fit (to no less than 80%), so a label never wraps onto a second line.
+ * fit (to no less than 80%), so a label never wraps onto a second line. Only when even that is not
+ * enough (a very large phone font) does the label wrap, scaled the same way, rather than be cut off.
  */
 @Composable
 fun SingleLine(content: @Composable RowScope.() -> Unit) {
     Layout(content = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, content = content)
     }) { measurables, constraints ->
-        val p = measurables.first().measure(Constraints(minHeight = constraints.minHeight, maxHeight = constraints.maxHeight))
+        val row = measurables.first()
+        val natural = row.maxIntrinsicWidth(Constraints.Infinity)
         val maxW = constraints.maxWidth
-        if (maxW == Constraints.Infinity || p.width <= maxW) {
+        if (maxW == Constraints.Infinity || natural <= maxW) {
+            val p = row.measure(Constraints(minHeight = constraints.minHeight, maxHeight = constraints.maxHeight))
             val w = maxOf(p.width, constraints.minWidth)
             layout(w, p.height) { p.place((w - p.width) / 2, 0) }
         } else {
-            val s = (maxW.toFloat() / p.width).coerceAtLeast(0.8f)
-            layout(maxW, p.height) {
-                p.placeWithLayer((maxW - p.width) / 2, 0) {
+            val s = (maxW.toFloat() / natural).coerceAtLeast(MIN_SCALE)
+            // Too wide even at the smallest size: let it wrap within the room it would have at that size.
+            val wrapAt = if (natural * s > maxW) (maxW / s).toInt() else Constraints.Infinity
+            val p = row.measure(Constraints(maxWidth = wrapAt))
+            val h = (p.height * s).toInt().coerceAtLeast(constraints.minHeight)
+            layout(maxW, h) {
+                p.placeWithLayer((maxW - p.width) / 2, (h - p.height) / 2) {
                     scaleX = s; scaleY = s
                     transformOrigin = TransformOrigin.Center
                 }
@@ -93,6 +100,8 @@ fun SingleLine(content: @Composable RowScope.() -> Unit) {
         }
     }
 }
+
+private const val MIN_SCALE = 0.8f
 
 private val FilledPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
 private val TextPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)

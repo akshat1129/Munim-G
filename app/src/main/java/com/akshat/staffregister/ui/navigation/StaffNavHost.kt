@@ -170,7 +170,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
     }
 
     val bottomBar: @Composable () -> Unit = {
-        LedgerNavBar {
+        LedgerNavBar(labels = listOf("Attendance", "Register", "Billing")) {
             LedgerNavItem(
                 selected = current == Routes.ATTENDANCE,
                 onClick = { nav.navigateTopLevel(Routes.ATTENDANCE) },

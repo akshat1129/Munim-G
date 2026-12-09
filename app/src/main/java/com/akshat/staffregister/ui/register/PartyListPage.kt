@@ -1,5 +1,11 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.amountsFit
+import com.akshat.staffregister.core.formatInr
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.HorizontalDivider
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.maxWidthFraction
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,10 +102,7 @@ fun PartyListPage(book: RegisterBook, onOpenParty: (String) -> Unit, onOpenArchi
                     border = BorderStroke(1.dp, cs.outlineVariant),
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)
                 ) {
-                    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                        TotalColumn("To receive", state.totals.toReceivePaise, masked, lc.moneyIn, Modifier.weight(1f))
-                        VerticalDivider(color = cs.outlineVariant)
-                        TotalColumn("To pay", state.totals.toPayPaise, masked, lc.moneyOut, Modifier.weight(1f))
+                    val eye: @Composable () -> Unit = {
                         IconButton(onClick = vm::toggleTotalsMasked) {
                             Icon(
                                 if (masked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -109,13 +112,38 @@ fun PartyListPage(book: RegisterBook, onOpenParty: (String) -> Unit, onOpenArchi
                         }
                         Spacer(Modifier.width(4.dp))
                     }
+                    // Side by side while both amounts fit at a readable size; one above the other when not.
+                    BoxWithConstraints {
+                        val sideBySide = amountsFit(
+                            listOf(formatInr(state.totals.toReceivePaise), formatInr(state.totals.toPayPaise)),
+                            TotalStyle(),
+                            (maxWidth - 53.dp) / 2 - 32.dp
+                        )
+                        if (sideBySide) {
+                            Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                                TotalColumn("To receive", state.totals.toReceivePaise, masked, lc.moneyIn, Modifier.weight(1f))
+                                VerticalDivider(color = cs.outlineVariant)
+                                TotalColumn("To pay", state.totals.toPayPaise, masked, lc.moneyOut, Modifier.weight(1f))
+                                eye()
+                            }
+                        } else {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TotalColumn("To receive", state.totals.toReceivePaise, masked, lc.moneyIn, Modifier.weight(1f))
+                                    eye()
+                                }
+                                HorizontalDivider(color = cs.outlineVariant)
+                                TotalColumn("To pay", state.totals.toPayPaise, masked, lc.moneyOut, Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
                 }
             }
             item {
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = vm::setQuery,
-                    placeholder = { Text("Search name, phone or note") },
+                    placeholder = { Text("Search name, phone or note", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (state.query.isNotEmpty()) {
@@ -209,21 +237,23 @@ fun PartyListPage(book: RegisterBook, onOpenParty: (String) -> Unit, onOpenArchi
 @Composable
 private fun TotalColumn(label: String, paise: Long, masked: Boolean, color: Color, modifier: Modifier) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FitText(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Crossfade(targetState = masked, label = "total-mask") { hide ->
             if (hide) {
-                Text(
+                FitText(
                     RegisterSettings.MASKED_AMOUNT,
                     style = MoneyStyle.copy(fontSize = 26.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                AnimatedAmountText(paise, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp), color = color)
+                AnimatedAmountText(paise, style = TotalStyle(), color = color)
             }
         }
     }
 }
+
+@Composable
+private fun TotalStyle() = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp)
 
 /**
  * One party as a ruled ledger row: name, then its type and what happened last (Phase U1), and on
@@ -252,7 +282,7 @@ fun PartyRow(
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val details = listOfNotNull(
                     row.type.label(),
                     if (showBook) row.book.label() else null,
@@ -276,7 +306,8 @@ fun PartyRow(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column(horizontalAlignment = Alignment.End) {
+            // The balance never takes more than half the row, so the name always shows (Phase U2).
+            Column(Modifier.maxWidthFraction(0.5f), horizontalAlignment = Alignment.End) {
                 AnimatedAmountText(
                     abs(row.balancePaise),
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
@@ -287,7 +318,7 @@ fun PartyRow(
                         PartyBalanceMeaning.SETTLED -> cs.onSurfaceVariant
                     }
                 )
-                Text(meaning.label(), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1)
+                FitText(meaning.label(), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
             }
         }
         LedgerRule()

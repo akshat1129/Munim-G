@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material3.AlertDialog
 import com.akshat.staffregister.ui.common.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -114,7 +114,7 @@ fun SetOffDialog(
     var showPicker by remember { mutableStateOf(false) }
     val paise = parseRupeesToPaise(amount)?.takeIf { it > 0 }
 
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (editingPaise == null) "Set off" else "Edit set-off") },
         text = {
@@ -187,7 +187,7 @@ fun LinkPartyDialog(
     onDismiss: () -> Unit
 ) {
     val otherType = if (party.type == PartyType.CUSTOMER) "supplier" else "customer"
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${party.name} is also a $otherType") },
         text = {

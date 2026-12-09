@@ -52,11 +52,9 @@ fun DateBar(
                 transitionSpec = dateSlide { it },
                 label = "dateLabel"
             ) { d ->
-                Text(
+                FitText(
                     Dates.compact(d),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                    minScale = 0.6f,
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
                     color = MaterialTheme.colorScheme.primary
                 )

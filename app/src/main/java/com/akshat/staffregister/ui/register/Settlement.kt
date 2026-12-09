@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,7 +126,7 @@ fun DiscountDialog(
     var text by remember { mutableStateOf(note ?: "") }
     var error by remember { mutableStateOf(false) }
     val paise = parseRupeesToPaise(amount)?.takeIf { it > 0 }
-    AlertDialog(
+    LedgerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit discount") },
         text = {

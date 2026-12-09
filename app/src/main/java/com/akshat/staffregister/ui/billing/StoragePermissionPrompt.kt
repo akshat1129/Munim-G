@@ -1,10 +1,10 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import com.akshat.staffregister.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -31,7 +31,7 @@ fun StoragePermissionPrompt() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     if (show) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { settings.markStorageAsked(); show = false },
             title = { Text("Save bills in the gallery?") },
             text = {

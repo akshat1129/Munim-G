@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.DialogButtons
 import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -145,7 +146,7 @@ fun EntryFormDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
+                DialogButtons(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     TextButton(onClick = {
                         if (paise == null) amountError = true

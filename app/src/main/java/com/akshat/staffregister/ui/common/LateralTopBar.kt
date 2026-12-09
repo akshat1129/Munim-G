@@ -1,5 +1,8 @@
 package com.akshat.staffregister.ui.common
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,7 +113,7 @@ fun LateralTopBar(
     }
     Column(Modifier.lateralChrome(fadeIn = newLateral)) {
         TopAppBar(
-            title = { Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1) },
+            title = { FitText(title, style = MaterialTheme.typography.headlineMedium, minScale = 0.7f) },
             actions = {
                 extraActions()
                 IconButton(
@@ -122,7 +125,11 @@ fun LateralTopBar(
             },
             withRule = tabs.isEmpty()
         )
-        if (tabs.isNotEmpty()) {
+        if (tabs.isNotEmpty()) BoxWithConstraints {
+            // Every tab label at one size: the largest at which the longest still fits its tab
+            // (16dp padding each side), down to half size. Large fonts and narrow phones shrink all
+            // of them alike instead of cutting one off or setting it apart (Phase U2).
+            val labelStyle = sharedLabelStyle(tabs, MaterialTheme.typography.labelLarge, maxWidth / tabs.size - 32.dp)
             PrimaryTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = lc.header,
@@ -160,13 +167,7 @@ fun LateralTopBar(
                         selected = index == selectedTab,
                         onClick = { if (index != selectedTab) onSelectTab(index) },
                         text = {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Visible
-                            )
+                            Text(label, style = labelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         },
                         selectedContentColor = lc.onHeader,
                         unselectedContentColor = lc.onHeaderDim

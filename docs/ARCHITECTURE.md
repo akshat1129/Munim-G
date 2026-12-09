@@ -57,6 +57,13 @@ The app is wired by hand in `AppContainer` (no dependency injection framework), 
 - **Shared pieces** (`ui/common`): screens use the wrappers in `Controls.kt` instead of Material's
   buttons, chips and top bars, so every label stays on one line and every button reacts to a press.
   `Ledger.kt` holds the section heading, the ruled line between rows and the glow on a new row.
+- **Fitting any phone** (`Fit.kt`). Words and amounts that might not fit use `FitText` and
+  `MoneyText`, which shrink to the room they have instead of being cut off (the smallest size is
+  set as drawn, because Android 14+ scales small sp sizes up more under a large font setting).
+  `maxWidthFraction` keeps an amount from crowding out the name beside it. Pop-up buttons go in
+  `DialogButtons`, which stacks them at full width, the main one on top, when one row is too
+  narrow. Cards with two totals stack them when side by side would make them too small
+  (`amountsFit`). Every alert uses `LedgerAlertDialog`, the app's own card, instead of Material's.
 - **Slides for places, page turns for dates** (`Motion.kt`). Moving to another lateral or tab
   slides; moving to another day or month turns the page.
   - Laterals: the navigation host only holds the old screen in place (`HoldPage`). Each lateral's

@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.DialogButtons
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -183,7 +185,7 @@ fun PartyFormDialog(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Note (optional)") },
-                    placeholder = { Text("e.g. brother of …, near the bus stand") },
+                    placeholder = { Text("e.g. brother of …, near the bus stand", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -221,7 +223,7 @@ fun PartyFormDialog(
                     }
                 }
 
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
+                DialogButtons(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     TextButton(onClick = {
                         nameError = name.isBlank()

@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.ledger
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -126,10 +127,11 @@ private fun DayCell(
 fun CalendarLegend() {
     val sc = LocalStatusColors.current
     val cs = MaterialTheme.colorScheme
-    Row(
+    // Wraps onto a second line, rather than squeezing, when the four do not fit in one (Phase U2).
+    FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         LegendItem(sc.presentBg, "Full day ✓")
         LegendItem(sc.halfBg, "Half day ½")
@@ -143,6 +145,6 @@ private fun LegendItem(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(color))
         Spacer(Modifier.width(4.dp))
-        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
 }

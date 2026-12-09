@@ -1,5 +1,8 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.MoneyText
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.maxWidthFraction
 import com.akshat.staffregister.ui.common.PageTurn
 import com.akshat.staffregister.ui.common.turnDays
 import com.akshat.staffregister.ui.common.turningPage
@@ -70,7 +73,7 @@ fun BillsTab(vm: BillsViewModel, onOpenBill: (String) -> Unit) {
         OutlinedTextField(
             value = state.query,
             onValueChange = vm::setQuery,
-            placeholder = { Text("Search customer or bill number") },
+            placeholder = { Text("Search customer or bill number", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
@@ -170,7 +173,7 @@ private fun BillRowCard(row: BillRow, showDate: Boolean, onClick: () -> Unit) {
                     row.customerName ?: "Walk-in",
                     style = MaterialTheme.typography.titleMedium,
                     textDecoration = strike,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 val when_ = if (showDate) Dates.shortDisplay(row.billDate) + ", " + billTime(row.createdAt) else billTime(row.createdAt)
@@ -181,16 +184,15 @@ private fun BillRowCard(row: BillRow, showDate: Boolean, onClick: () -> Unit) {
                     color = if (cancelled) cs.error else cs.onSurfaceVariant
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
+            Column(Modifier.padding(start = 12.dp).maxWidthFraction(0.45f), horizontalAlignment = Alignment.End) {
+                MoneyText(
                     formatInr(row.totalPaise),
                     style = MoneyStyle.copy(fontSize = 19.sp),
                     textDecoration = strike,
-                    color = if (cancelled) cs.onSurfaceVariant else cs.onSurface,
-                    maxLines = 1
+                    color = if (cancelled) cs.onSurfaceVariant else cs.onSurface
                 )
                 BillLabels.settlement(row.paidMode, row.creditPaise).takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    FitText(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
             }
         }

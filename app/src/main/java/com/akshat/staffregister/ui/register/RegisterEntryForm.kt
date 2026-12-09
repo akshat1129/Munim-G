@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.register
 
+import com.akshat.staffregister.ui.common.DialogButtons
 import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -363,11 +364,10 @@ fun RegisterEntryForm(
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onDelete != null) {
-                        TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                    }
-                    Spacer(Modifier.weight(1f))
+                DialogButtons(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    leading = { if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
+                ) {
                     TextButton(onClick = onDismiss) { Text(if (savedCount > 0) "Done" else "Cancel") }
                 }
             }
@@ -425,7 +425,7 @@ private fun PartySearch(
         value = query,
         onValueChange = onQuery,
         label = { Text("Party") },
-        placeholder = { Text("Search name or phone") },
+        placeholder = { Text("Search name or phone", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -467,7 +467,7 @@ private fun PartySearch(
             Text("New party \"$typed\"", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = onOneOff, modifier = Modifier.fillMaxWidth()) {
-            Text("Just for today: \"$typed\", settled at once", modifier = Modifier.fillMaxWidth(), maxLines = 2)
+            Text("Just for today: \"$typed\", settled at once", modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     } else if (suggestions.isEmpty()) {
         Text(

@@ -27,7 +27,7 @@ data class DailyPageUiState(
     val isLoading: Boolean = true,
     val date: String = Dates.today(),
     val isToday: Boolean = true,
-    /** The day's entries in the order they were written (paper order). */
+    /** The day's entries, the latest written first, so the newest is always in view (Phase U2). */
     val rows: List<DailyEntry> = emptyList(),
     val totals: DailyTotals = DailyTotals(0, 0),
     /** Every party with its balance, for the entry form's search and preview. */
@@ -49,7 +49,7 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
             isLoading = false,
             date = d,
             isToday = d >= Dates.today(),
-            rows = rows,
+            rows = rows.asReversed(),
             totals = DailyPageLogic.totals(rows.map { RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday) }),
             parties = parties,
             recentIds = recent

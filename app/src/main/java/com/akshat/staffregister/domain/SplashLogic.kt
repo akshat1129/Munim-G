@@ -13,9 +13,13 @@ object Greetings {
         else -> "Hello"
     }
 
-    /** e.g. "Good morning, Amit", "Welcome back, Amit", or without the name when none is set. */
-    fun title(hour: Int, name: String, random: Random): String {
+    /**
+     * e.g. "Good morning, Amit", "Welcome back, Amit", or without the name when none is set. The very
+     * first time the app is opened it is a plain "Welcome": there is nothing to come back to yet.
+     */
+    fun title(hour: Int, name: String, random: Random, firstOpen: Boolean = false): String {
         val n = name.trim()
+        if (firstOpen) return if (n.isEmpty()) "Welcome" else "Welcome, $n"
         val options = if (n.isEmpty()) {
             listOf(salutation(hour), "Welcome back", "Hello")
         } else {
@@ -32,5 +36,9 @@ object Greetings {
         "Have a great day"
     )
 
-    fun subtitle(random: Random): String = subtitles[random.nextInt(subtitles.size)]
+    /** The line under the greeting on the very first open. */
+    const val FIRST_SUBTITLE = "Your shop's books, in one place"
+
+    fun subtitle(random: Random, firstOpen: Boolean = false): String =
+        if (firstOpen) FIRST_SUBTITLE else subtitles[random.nextInt(subtitles.size)]
 }

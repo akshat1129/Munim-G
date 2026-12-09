@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.settings
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import com.akshat.staffregister.ui.common.DialogButtons
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -25,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -245,7 +246,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
     }
 
     if (showTheme) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { showTheme = false },
             title = { Text("Theme") },
             text = {
@@ -340,7 +341,7 @@ private fun ReminderTimeDialog(
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 16.dp))
                 TimePicker(state = state)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                DialogButtons(Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     TextButton(onClick = { onConfirm(state.hour * 60 + state.minute) }) { Text("OK") }
                 }

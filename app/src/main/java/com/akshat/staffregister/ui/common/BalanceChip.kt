@@ -22,7 +22,7 @@ fun BalanceChip(meaning: BalanceMeaning, modifier: Modifier = Modifier) {
         BalanceMeaning.SETTLED -> cs.surfaceContainerHighest to cs.onSurfaceVariant
     }
     Surface(shape = RoundedCornerShape(12.dp), color = bg, modifier = modifier) {
-        Text(
+        FitText(
             meaning.label(),
             color = fg,
             style = MaterialTheme.typography.labelLarge,

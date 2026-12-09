@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.DialogButtons
+import com.akshat.staffregister.ui.common.MoneyText
 import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -130,7 +132,7 @@ fun CustomerDialog(
             value = query,
             onValueChange = { query = it; adding = false },
             label = { Text("Name") },
-            placeholder = { Text(if (forCredit) "Search customers or type a new name" else "Search customers or type a name") },
+            placeholder = { Text(if (forCredit) "Search customers or type a new name" else "Search customers or type a name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
@@ -200,15 +202,14 @@ fun CustomerDialog(
                             modifier = Modifier.padding(top = 8.dp)
                         )
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                    DialogButtons(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         TextButton(onClick = { adding = false }) { Text("Back") }
-                        Spacer(Modifier.width(8.dp))
                         Button(onClick = { onAdd(typed, book) }) { Text("Save customer") }
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+        DialogButtons(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     }
@@ -242,11 +243,11 @@ fun DiscountDialog(currentPaise: Long, subtotalPaise: Long, origin: Offset?, onD
             keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (currentPaise > 0) TextButton(onClick = { onSave(0) }) { Text("Remove", color = cs.error) }
-            Spacer(Modifier.weight(1f))
+        DialogButtons(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            leading = { if (currentPaise > 0) TextButton(onClick = { onSave(0) }) { Text("Remove", color = cs.error) } }
+        ) {
             TextButton(onClick = onDismiss) { Text("Cancel") }
-            Spacer(Modifier.width(8.dp))
             Button(onClick = { save() }, enabled = error == null) { Text("Save") }
         }
     }
@@ -284,7 +285,7 @@ fun PaymentDialog(
                 Text("Payment", style = MaterialTheme.typography.headlineSmall)
                 Text(customerLabel, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                Text(formatInr(totalPaise), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+                MoneyText(formatInr(totalPaise), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { onPay(BillPayment.Full(PaymentMode.CASH)) }, enabled = !saving, modifier = Modifier.weight(1f).height(56.dp)) {
@@ -312,7 +313,7 @@ fun PaymentDialog(
                         Text("Part paid")
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                DialogButtons(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     TextButton(onClick = onDismiss) { Text("Back") }
                 }
             }
@@ -329,16 +330,17 @@ fun PaymentDialog(
                         Spacer(Modifier.width(8.dp))
                         Text("Choose customer")
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                    DialogButtons(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         TextButton(onClick = { step = PaymentStep.CHOOSE }) { Text("Back") }
                     }
                 } else if (!partPaid) {
                     CreditDestination(creditParty, totalPaise, dayLabel)
-                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onChooseCustomer(step) }) { Text("Change customer") }
-                        Spacer(Modifier.weight(1f))
+                    // Stacks the buttons, "Save on credit" on top, when they do not fit in one row.
+                    DialogButtons(
+                        Modifier.fillMaxWidth().padding(top = 16.dp),
+                        leading = { TextButton(onClick = { onChooseCustomer(step) }) { Text("Change customer") } }
+                    ) {
                         TextButton(onClick = { step = PaymentStep.CHOOSE }) { Text("Back") }
-                        Spacer(Modifier.width(8.dp))
                         Button(onClick = { onPay(BillPayment.Credit) }, enabled = !saving) { Text("Save on credit") }
                     }
                 } else {
@@ -423,11 +425,11 @@ private fun PartPaidForm(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp)
     )
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onChangeCustomer) { Text("Change customer") }
-        Spacer(Modifier.weight(1f))
+    DialogButtons(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        leading = { TextButton(onClick = onChangeCustomer) { Text("Change customer") } }
+    ) {
         TextButton(onClick = onBack) { Text("Back") }
-        Spacer(Modifier.width(8.dp))
         Button(onClick = { save() }, enabled = !saving) { Text("Save") }
     }
 }

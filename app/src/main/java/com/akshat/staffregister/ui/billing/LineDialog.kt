@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.DialogButtons
+import androidx.compose.ui.text.style.TextOverflow
 import com.akshat.staffregister.ui.common.awaitDialogsOpen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -202,7 +204,7 @@ fun LineDialog(
                         value = amount,
                         onValueChange = { amount = it; showError = false },
                         label = { Text("Amount (₹)") },
-                        placeholder = { Text("e.g. 50") },
+                        placeholder = { Text("e.g. 50", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         isError = showError && error == LineError.AMOUNT_MISSING,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
@@ -294,13 +296,11 @@ fun LineDialog(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onRemove != null) {
-                        TextButton(onClick = onRemove) { Text("Remove", color = cs.error) }
-                    }
-                    Spacer(Modifier.weight(1f))
+                DialogButtons(
+                    Modifier.fillMaxWidth(),
+                    leading = { if (onRemove != null) TextButton(onClick = onRemove) { Text("Remove", color = cs.error) } }
+                ) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.padding(start = 8.dp))
                     Button(onClick = { submit() }) { Text(if (existing == null) "Add" else "Save") }
                 }
             }

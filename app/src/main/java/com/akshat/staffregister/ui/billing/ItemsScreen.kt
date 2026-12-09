@@ -1,5 +1,12 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.MoneyText
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.maxWidthFraction
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -25,7 +32,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.akshat.staffregister.ui.common.ExtendedFloatingActionButton
 import com.akshat.staffregister.ui.common.FilterChip
@@ -150,7 +156,7 @@ fun ItemsScreen(onBack: () -> Unit) {
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = vm::setQuery,
-                    placeholder = { Text("Search items") },
+                    placeholder = { Text("Search items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (state.query.isNotEmpty()) {
@@ -158,7 +164,13 @@ fun ItemsScreen(onBack: () -> Unit) {
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    // The same search box as Bills and the Register lists (Phase U2).
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = cs.surfaceContainer,
+                        focusedContainerColor = cs.surfaceContainer,
+                        unfocusedBorderColor = cs.outlineVariant
+                    ),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
@@ -254,7 +266,7 @@ fun ItemsScreen(onBack: () -> Unit) {
     }
 
     confirmDelete?.let { item ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("Delete ${item.name}?") },
             text = {
@@ -304,9 +316,9 @@ private fun ItemRow(item: CatalogueItem, categoryName: String?, onClick: (Offset
                 val details = listOfNotNull(categoryName, if (item.pricingUnit.isLoose) "Loose" else "Packed").joinToString(" · ")
                 Text(details, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(formatInr(item.pricePaise), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(
+            Column(Modifier.padding(start = 12.dp).maxWidthFraction(0.45f), horizontalAlignment = Alignment.End) {
+                MoneyText(formatInr(item.pricePaise), style = MaterialTheme.typography.titleLarge)
+                FitText(
                     CatalogueRules.perLabel(item.pricingUnit, item.packLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
@@ -399,7 +411,7 @@ private fun CategoriesDialog(
         )
     }
     deleting?.let { (c, count) ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${c.name}?") },
             text = {

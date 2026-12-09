@@ -1,5 +1,9 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.FitText
+import com.akshat.staffregister.ui.common.MoneyText
+import com.akshat.staffregister.ui.common.maxWidthFraction
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -173,7 +177,7 @@ fun NewBillTab(
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = vm::setQuery,
-                    placeholder = { Text("Add item: search") },
+                    placeholder = { Text("Add item: search", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = cs.primary) },
                     trailingIcon = {
                         if (state.query.isNotEmpty()) {
@@ -302,7 +306,7 @@ fun NewBillTab(
             val tracker = rememberOriginTracker()
             Row(Modifier.fillMaxWidth().background(cs.surfaceContainer).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("TOTAL", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp), color = cs.onSurfaceVariant)
+                    FitText("TOTAL", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp), color = cs.onSurfaceVariant)
                     AnimatedAmountText(
                         state.totals.totalPaise,
                         style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp),
@@ -316,7 +320,8 @@ fun NewBillTab(
                     enabled = state.cartError == null,
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 26.dp, vertical = 8.dp),
-                    modifier = tracker.modifier.height(56.dp)
+                    // At most half the bar, so the total beside it always has room (Phase U2).
+                    modifier = tracker.modifier.heightIn(min = 56.dp).maxWidthFraction(0.5f)
                 ) { Text(if (editing != null) "Save changes" else "Generate bill", fontSize = 17.sp) }
             }
         }
@@ -411,7 +416,12 @@ private fun PickRow(item: CatalogueItem, onClick: (Offset?) -> Unit) {
             Icon(Icons.Default.Add, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Text(item.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(CatalogueRules.priceLabel(item), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            FitText(
+                CatalogueRules.priceLabel(item),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp).maxWidthFraction(0.45f)
+            )
         }
         LedgerRule()
     }
@@ -449,7 +459,7 @@ private fun CartLineRow(line: CartLine, fresh: Boolean, onClick: (Offset?) -> Un
                     Text(BillLabels.lineDetail(line), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(formatInrExact(line.amountPaise), style = MoneyStyle.copy(fontSize = 18.sp), maxLines = 1)
+                MoneyText(formatInrExact(line.amountPaise), style = MoneyStyle.copy(fontSize = 18.sp), modifier = Modifier.maxWidthFraction(0.45f))
             }
             LedgerRule()
         }
@@ -469,7 +479,7 @@ private fun TotalsCard(subtotal: Long, discount: Long, roundOff: Long, onDiscoun
             TotalRow("Subtotal", formatInrExact(subtotal))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Discount", modifier = Modifier.weight(1f))
-                TextButton(onClick = onDiscount) {
+                TextButton(onClick = onDiscount, modifier = Modifier.maxWidthFraction(0.6f)) {
                     Text(if (discount > 0) "-" + formatInrExact(discount) else "Add discount")
                 }
             }
@@ -480,8 +490,8 @@ private fun TotalsCard(subtotal: Long, discount: Long, roundOff: Long, onDiscoun
 
 @Composable
 private fun TotalRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f))
-        Text(value)
+        FitText(value, modifier = Modifier.padding(start = 12.dp).maxWidthFraction(0.6f))
     }
 }

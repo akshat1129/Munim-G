@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -272,7 +272,7 @@ fun BillScreen(billId: String, onBack: () -> Unit, onOpenItems: () -> Unit = {})
     }
 
     if (confirmCancel && doc != null) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { confirmCancel = false },
             title = { Text("Cancel bill #${doc.number}?") },
             text = {

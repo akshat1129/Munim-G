@@ -1,5 +1,7 @@
 package com.akshat.staffregister.ui.billing
 
+import com.akshat.staffregister.ui.common.FitText
+import androidx.compose.foundation.layout.heightIn
 import com.akshat.staffregister.ui.common.LocalPageShowing
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -166,11 +168,10 @@ fun BillRollOut(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
+        FitText(
             "Bill #${saved.number} saved",
             style = MaterialTheme.typography.headlineSmall,
             color = cs.primary,
-            maxLines = 1,
             modifier = Modifier.padding(top = 22.dp)
         )
         AnimatedContent(targetState = status, label = "rollStatus") { s ->
@@ -273,7 +274,7 @@ fun BillRollOut(
                             }
                         },
                         enabled = finished && !state.busy,
-                        modifier = m.height(54.dp)
+                        modifier = m.heightIn(min = 54.dp)
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
@@ -281,7 +282,7 @@ fun BillRollOut(
                     }
                 },
                 main = { m ->
-                    Button(onClick = { print() }, enabled = finished && !state.busy, modifier = m.height(54.dp)) {
+                    Button(onClick = { print() }, enabled = finished && !state.busy, modifier = m.heightIn(min = 54.dp)) {
                         Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Print")

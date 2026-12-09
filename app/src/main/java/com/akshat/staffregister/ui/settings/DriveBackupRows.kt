@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.settings
 
+import com.akshat.staffregister.ui.common.LedgerAlertDialog
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -146,7 +146,7 @@ fun DriveBackupRows(onBusy: (Boolean) -> Unit, onMessage: (String) -> Unit, onRe
     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
 
     choices?.let { files ->
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { choices = null },
             title = { Text("Restore from Google Drive") },
             text = {
@@ -185,7 +185,7 @@ fun DriveBackupRows(onBusy: (Boolean) -> Unit, onMessage: (String) -> Unit, onRe
     }
 
     if (confirmOff) {
-        AlertDialog(
+        LedgerAlertDialog(
             onDismissRequest = { confirmOff = false },
             title = { Text("Turn off Drive backup?") },
             text = { Text("Backups already in Google Drive stay there. New ones stop until you turn it on again, and the weekly reminder comes back.") },

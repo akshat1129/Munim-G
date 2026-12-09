@@ -1,5 +1,6 @@
 package com.akshat.staffregister.ui.ledger
 
+import com.akshat.staffregister.ui.common.maxWidthFraction
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
 import com.akshat.staffregister.ui.common.AnimatedAmountText
@@ -76,10 +77,14 @@ internal fun LedgerListItem(row: LedgerRow, onClick: () -> Unit, modifier: Modif
     Column(modifier.then(tracker.modifier).fillMaxWidth().clickable { tracker.mark(); onClick() }) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 BalanceChip(BalanceCalculator.meaning(row.balancePaise), Modifier.padding(top = 6.dp))
             }
-            AnimatedAmountText(row.balancePaise, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
+            AnimatedAmountText(
+                row.balancePaise,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                modifier = Modifier.padding(start = 12.dp).maxWidthFraction(0.5f)
+            )
         }
         LedgerRule()
     }
