@@ -34,6 +34,14 @@ object BackupMessages {
     }
 
     /** Shown after a successful restore. */
+    /** Restore stopped before anything changed: the safety copy could not be saved (Phase S2). */
+    const val SAFETY_COPY_FAILED =
+        "Restore stopped: a safety copy of the data on this phone could not be saved first, so nothing was changed. " +
+            "Free some space on the phone and try again."
+
+    /** Any other restore failure: the transaction rolled back. */
+    const val RESTORE_FAILED = "Restore failed. Your existing data was not changed."
+
     fun resultText(r: RestoreSummary): String {
         val main = buildString {
             append("Restored ${r.employees} employees, ${r.attendanceDays} attendance days and ${r.entries} staff payments")

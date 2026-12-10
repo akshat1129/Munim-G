@@ -34,11 +34,14 @@ class BackupRepository(
         )
     }
 
-    /** Writes a dated backup file into [dir] and records the time. Returns the file. */
+    /**
+     * Writes a dated backup file into [dir]. Returns the file. It does not count as a backup yet:
+     * that is recorded with [BackupSettings.markBackup] once the file has gone somewhere (Phase S2:
+     * when an app is picked in the share sheet).
+     */
     suspend fun exportToFile(dir: File): File {
         val file = File(dir, "staff-register-backup-${Dates.today()}.json")
         writeSnapshotTo(file)
-        settings.markBackup(System.currentTimeMillis())
         return file
     }
 
@@ -74,15 +77,25 @@ class BackupRepository(
 
     /**
      * Replaces the data on this phone with the snapshot, all or nothing. A copy of the current
-     * data is saved first. If anything fails, the transaction rolls back and nothing changes.
+     * data is saved first; if it cannot be saved, nothing is restored ([SafetyCopyException]). If
+     * anything else fails, the transaction rolls back and nothing changes.
      *
      * A version 1 file holds attendance data only: restoring it replaces the attendance tables and
      * leaves the register (parties, entries and their audit rows) exactly as it is. In the same way,
      * a file older than format 3 has no item list, so the phone's items and categories are kept,
      * and a file older than format 4 has no bills, so the phone's bills are kept.
      */
+    @Throws(SafetyCopyException::class)
     suspend fun restore(snapshot: BackupSnapshot): RestoreSummary {
-        runCatching { saveSafetyCopy() }
+        // No safety copy, no restore (Phase S2), the same rule as a permanent delete: "Undo" must
+        // always be able to bring back what the restore replaced.
+        try {
+            saveSafetyCopy()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw SafetyCopyException(e)
+        }
         val warnings = BackupValidator.wageLinkMismatches(snapshot)
         val attendanceOnly = snapshot.isAttendanceOnly
         val keepCatalogue = !snapshot.hasCatalogue
@@ -185,3 +198,6 @@ class BackupRepository(
         val BILL_AUDIT_TYPES = listOf("bill")
     }
 }
+
+/** A restore was stopped before anything changed, because the safety copy of the current data could not be saved. */
+class SafetyCopyException(cause: Throwable) : Exception("The safety copy could not be saved", cause)

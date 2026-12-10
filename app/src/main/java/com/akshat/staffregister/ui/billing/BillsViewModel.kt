@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import com.akshat.staffregister.domain.TodayFollow
+import com.akshat.staffregister.ui.common.followToday
 
 data class BillsUiState(
     val isLoading: Boolean = true,
@@ -34,8 +36,13 @@ data class BillsUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class BillsViewModel(container: AppContainer) : ViewModel() {
     private val repo = container.billRepository
-    private val date = MutableStateFlow(Dates.today())
+    private val date = MutableStateFlow(container.todayClock.today.value)
     private val query = MutableStateFlow("")
+
+    init {
+        // A Bills tab left open on today moves on to the new day at midnight (Phase S2).
+        followToday(container.todayClock.today) { old, new -> date.value = TodayFollow.date(date.value, old, new) }
+    }
 
     private val day = date.flatMapLatest { d -> repo.observeBillsOn(d).map { d to it } }
     private val found = query.flatMapLatest { q ->

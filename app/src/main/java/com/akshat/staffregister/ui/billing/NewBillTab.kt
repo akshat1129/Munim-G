@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import com.akshat.staffregister.ui.common.Button
 import com.akshat.staffregister.ui.common.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akshat.staffregister.core.Dates
-import com.akshat.staffregister.core.formatInr
 import com.akshat.staffregister.core.formatInrExact
 import com.akshat.staffregister.data.repository.SavedBill
 import com.akshat.staffregister.domain.OutputAction
@@ -80,6 +78,7 @@ import com.akshat.staffregister.domain.CatalogueRules
 import com.akshat.staffregister.domain.CategoryFilter
 import com.akshat.staffregister.ui.common.rememberOriginTracker
 import com.akshat.staffregister.ui.register.label
+import com.akshat.staffregister.ui.common.rememberRetained
 
 private sealed interface NewBillDialog {
     val origin: Offset?
@@ -115,8 +114,10 @@ fun NewBillTab(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
-    var dialog by remember { mutableStateOf<NewBillDialog?>(null) }
+    // Retained, so an open line, discount or payment dialog survives the screen being rebuilt (Phase S2).
+    var dialog by rememberRetained<NewBillDialog?>("new-bill-dialog") { null }
     val cart = state.cart
+    val lineKeys = rememberCartLineKeys(cart.lines)
     val editing = state.editing
     /** The bill just generated, shown rolling out of the printer until Start a new bill (Phase U1). */
     var rolledOut by remember { mutableStateOf<SavedBill?>(null) }
@@ -255,7 +256,8 @@ fun NewBillTab(
                         Box(Modifier.fillMaxWidth().height(2.dp).background(cs.primary))
                     }
                 }
-                itemsIndexed(cart.lines, key = { i, l -> "line-$i-${l.hashCode()}" }) { index, line ->
+                // Steady keys (Phase S2): removing a line no longer re-keys every line below it.
+                itemsIndexed(cart.lines, key = { i, _ -> "line-${lineKeys.getOrElse(i) { -1L - i }}" }) { index, line ->
                     CartLineRow(
                         line = line,
                         fresh = line === state.cart.lines.lastOrNull() && line === lastAdded,

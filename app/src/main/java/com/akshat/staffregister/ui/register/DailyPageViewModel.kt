@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.akshat.staffregister.domain.TodayFollow
+import com.akshat.staffregister.ui.common.followToday
 
 data class DailyPageUiState(
     val isLoading: Boolean = true,
@@ -40,7 +42,12 @@ data class DailyPageUiState(
 class DailyPageViewModel(container: AppContainer) : ViewModel() {
     private val repo = container.registerRepository
     private val settings = container.registerSettings
-    private val date = MutableStateFlow(Dates.today())
+    private val date = MutableStateFlow(container.todayClock.today.value)
+
+    init {
+        // A page left open on today moves on to the new day at midnight (Phase S2).
+        followToday(container.todayClock.today) { old, new -> date.value = TodayFollow.date(date.value, old, new) }
+    }
 
     private val day = date.flatMapLatest { d -> repo.observeDay(d).map { d to it } }
 

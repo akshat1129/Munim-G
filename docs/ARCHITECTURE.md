@@ -33,7 +33,7 @@ backups (local and on Drive) unrecognised, so they stay as they are.
 
 | Package | Contents |
 |---|---|
-| `core` | Dates (`YYYY-MM-DD` strings) and money (paise formatting and parsing). |
+| `core` | Dates (`YYYY-MM-DD` strings), money (paise formatting and parsing), and `TodayClock`, the app-wide "today" that moves on at midnight and whenever the app comes back to the screen. |
 | `domain` | Business rules: wage calculation, attendance cycles, balances, oldest-first clearing, register rules, catalogue search, bill maths and layout, the receipt printer's ESC/POS commands, PIN and reminder logic, Drive retention. |
 | `domain/model` | Enums and small types shared by the rules (attendance status, ledger and register entry types, pricing units, payment modes). |
 | `data/local` | Room database, entities and DAOs. |
@@ -42,7 +42,7 @@ backups (local and on Drive) unrecognised, so they stay as they are.
 | `print` | Drawing a bill as a picture, saving it in the gallery, and sending it to a Bluetooth receipt printer. |
 | `data/backup` | Backup snapshot, JSON codec, validator, restore, and the Drive backup manager. |
 | `sync` | Google sign-in, Drive REST calls and the background backup worker. |
-| `security` | The optional PIN lock (salted hash, retry pause, relock after time away). |
+| `security` | The optional PIN lock: salted hash, pauses that grow after 5 wrong tries (30 s, 1 min, 5 min, then 15 min) and are saved so a restart does not reset them, relock after time away, and optional fingerprint or face unlock (`ui/security/Biometrics.kt`, `BIOMETRIC_WEAK`). |
 | `notifications` | Attendance and backup reminders, and rescheduling them after a reboot. |
 | `ui/...` | One package per area: `attendance`, `ledger`, `register`, `billing`, `settings`, `security`, `splash`; plus `common` (shared components), `navigation` and `theme`. |
 
@@ -132,7 +132,20 @@ A backup is one JSON file with a format version and record counts for every tabl
 
 Older formats always restore. A file only replaces the parts it holds: restoring an older file
 leaves the newer parts on the phone (and their audit rows) as they are. Every file is validated
-before anything is changed, and a safety copy of the current data is saved first.
+before anything is changed, and a safety copy of the current data is saved first; if it cannot
+be saved, the restore stops before anything changes (`SafetyCopyException`).
+
+- **Restores run outside the screen.** `RestoreRunner` runs a restore in the app's own coroutine
+  scope (`AppContainer.appScope`), so leaving Settings never cancels one, and keeps the result until
+  Settings shows it. Only one restore runs at a time.
+- **"Back up now" counts only when the file goes somewhere.** The share sheet is opened with a
+  callback (`BackupSharedReceiver`); the backup time is recorded only when an app is picked, so
+  backing out leaves the weekly reminder as it was.
+- **Drive runs never overlap.** `DriveBackupManager` runs one backup at a time, and once an upload
+  has started it finishes, even if a newer change replaces the waiting job.
+- **Android's own backup.** Android Auto Backup is on, but leaves out the PIN (`security.xml`),
+  the Drive state, the safety copies, the debug printer's output and WorkManager's database
+  (`res/xml/data_extraction_rules.xml` for Android 12+, `backup_rules.xml` for older versions).
 
 ## Testing
 

@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
+import com.akshat.staffregister.domain.TodayFollow
+import com.akshat.staffregister.ui.common.followToday
 
 data class LedgerDisplayRow(
     val id: String,
@@ -97,6 +99,18 @@ class AccountViewModel(container: AppContainer, private val employeeId: String) 
             to = Dates.today()
         )
     )
+
+    init {
+        // The current month, and a range ending today, move on with the date (Phase S2).
+        followToday(container.todayClock.today) { old, new ->
+            month.value = TodayFollow.month(month.value, old, new)
+            filter.update { f ->
+                val from = if (f.from == YearMonth.from(Dates.parse(old)).atDay(1).toString() && f.scope == ActivityScope.MONTH)
+                    YearMonth.from(Dates.parse(new)).atDay(1).toString() else f.from
+                f.copy(from = from, to = TodayFollow.date(f.to, old, new))
+            }
+        }
+    }
 
     private val _deletePreview = MutableStateFlow<DeletePreview?>(null)
     val deletePreview: StateFlow<DeletePreview?> = _deletePreview.asStateFlow()

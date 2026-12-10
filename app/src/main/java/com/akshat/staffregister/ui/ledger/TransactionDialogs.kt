@@ -44,6 +44,7 @@ import com.akshat.staffregister.core.Dates
 import com.akshat.staffregister.core.parseRupeesToPaise
 import com.akshat.staffregister.domain.model.LedgerType
 import com.akshat.staffregister.ui.common.WorkDatePickerDialog
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Add / edit a payment or advance. Amount is always entered as a positive number. The form grows
@@ -61,10 +62,11 @@ fun TransactionFormDialog(
     onDismiss: () -> Unit,
     onSubmit: (type: LedgerType, date: String, amountPaise: Long, note: String?) -> Unit
 ) {
-    var amount by remember { mutableStateOf(initialAmount) }
-    var date by remember { mutableStateOf(initialDate) }
-    var type by remember { mutableStateOf(initialType) }
-    var note by remember { mutableStateOf(initialNote) }
+    // Saveable, so typed text survives the screen being rebuilt (Phase S2).
+    var amount by rememberSaveable { mutableStateOf(initialAmount) }
+    var date by rememberSaveable { mutableStateOf(initialDate) }
+    var type by rememberSaveable { mutableStateOf(initialType) }
+    var note by rememberSaveable { mutableStateOf(initialNote) }
     var amountError by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
 

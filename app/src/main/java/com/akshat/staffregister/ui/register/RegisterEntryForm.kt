@@ -71,6 +71,7 @@ import com.akshat.staffregister.ui.common.GrowInDialog
 import com.akshat.staffregister.ui.common.WorkDatePickerDialog
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** Who an entry is for: a saved party, or a name typed just for a deal settled the same day. */
 private sealed interface EntryWho {
@@ -123,12 +124,14 @@ fun RegisterEntryForm(
         else -> null
     }
     var who by remember { mutableStateOf(startWho) }
-    var query by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(editing?.type ?: initialType) }
-    var amount by remember { mutableStateOf(editing?.let { paiseToInput(abs(it.signedAmountPaise)) } ?: "") }
-    var date by remember { mutableStateOf(editing?.entryDate ?: initialDate) }
-    var note by remember { mutableStateOf(editing?.note ?: "") }
-    var settled by remember { mutableStateOf(editing?.settledToday ?: false) }
+    // What was typed survives the screen being rebuilt (dark mode, font size, the app sent to the
+    // background and closed by Android): saveable, not just remembered (Phase S2).
+    var query by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(editing?.type ?: initialType) }
+    var amount by rememberSaveable { mutableStateOf(editing?.let { paiseToInput(abs(it.signedAmountPaise)) } ?: "") }
+    var date by rememberSaveable { mutableStateOf(editing?.entryDate ?: initialDate) }
+    var note by rememberSaveable { mutableStateOf(editing?.note ?: "") }
+    var settled by rememberSaveable { mutableStateOf(editing?.settledToday ?: false) }
     var amountError by remember { mutableStateOf<String?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
     var showPicker by remember { mutableStateOf(false) }

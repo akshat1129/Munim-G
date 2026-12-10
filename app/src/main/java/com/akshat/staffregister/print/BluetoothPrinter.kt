@@ -77,8 +77,9 @@ class BluetoothPrinter(private val context: Context) {
         if (!hasPermission()) return PrintResult.NO_PERMISSION
         if (!a.isEnabled) return PrintResult.BLUETOOTH_OFF
         val device = runCatching { a.getRemoteDevice(address) }.getOrNull() ?: return PrintResult.FAILED
-        // Searching for devices slows a connection down a lot.
-        runCatching { a.cancelDiscovery() }
+        // Searching for devices slows a connection down a lot. From Android 12 stopping a search needs
+        // the "scan" permission, which the app never asks for (it never searches), so it is skipped there.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) runCatching { a.cancelDiscovery() }
         var socket: BluetoothSocket? = null
         return try {
             socket = connect { device.createRfcommSocketToServiceRecord(SPP) }

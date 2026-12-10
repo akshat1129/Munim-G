@@ -33,7 +33,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.akshat.staffregister.ui.common.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +82,7 @@ import com.akshat.staffregister.ui.ledger.DeleteTransactionDialog
 import com.akshat.staffregister.ui.ledger.TransactionActionSheet
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.akshat.staffregister.ui.common.rememberRetained
 
 private sealed interface EntryFormMode {
     data class Add(val type: RegisterEntryType, val origin: Offset?) : EntryFormMode
@@ -117,7 +117,7 @@ fun PartyAccountScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
     var showArchive by remember { mutableStateOf(false) }
-    var formMode by remember { mutableStateOf<EntryFormMode?>(null) }
+    var formMode by rememberRetained<EntryFormMode?>("party-form") { null } // survives a rebuild (Phase S2)
     var actionEntry by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var deleteEntry by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var deleteStep by remember { mutableIntStateOf(0) } // 0 = none, 1 = summary, 2 = type the name

@@ -67,6 +67,7 @@ import com.akshat.staffregister.domain.model.PaymentMode
 import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.ui.common.GrowInDialog
 import com.akshat.staffregister.ui.register.label
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** The shared dialog card. */
 @Composable
@@ -219,7 +220,7 @@ fun CustomerDialog(
 @Composable
 fun DiscountDialog(currentPaise: Long, subtotalPaise: Long, origin: Offset?, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf(if (currentPaise > 0) paiseToInput(currentPaise) else "") }
+    var text by rememberSaveable { mutableStateOf(if (currentPaise > 0) paiseToInput(currentPaise) else "") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
     val paise = if (text.isBlank()) 0L else parseRupeesToPaise(text)
@@ -385,8 +386,9 @@ private fun PartPaidForm(
     onChangeCustomer: () -> Unit,
     onPay: (BillPayment) -> Unit
 ) {
-    var text by remember { mutableStateOf(initial?.let { paiseToInput(it.paidPaise) } ?: "") }
-    var mode by remember { mutableStateOf(initial?.mode ?: PaymentMode.CASH) }
+    // Saveable, so typed text survives the screen being rebuilt (Phase S2).
+    var text by rememberSaveable { mutableStateOf(initial?.let { paiseToInput(it.paidPaise) } ?: "") }
+    var mode by rememberSaveable { mutableStateOf(initial?.mode ?: PaymentMode.CASH) }
     var showError by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }

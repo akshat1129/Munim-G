@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,8 +29,10 @@ import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
+import androidx.fragment.app.FragmentActivity
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity (a ComponentActivity underneath) because the fingerprint/face prompt needs one (Phase S2). */
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Phones stay upright: sideways there is too little height for the lists.
         // Tablets (and an unfolded foldable) may turn freely. Checked on every
@@ -108,6 +109,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         (application as StaffApp).container.pinLock.onForeground()
+        // Back on screen: a new day may have begun meanwhile (Phase S2).
+        (application as StaffApp).container.todayClock.refresh()
     }
 
     override fun onStop() {

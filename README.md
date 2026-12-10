@@ -58,7 +58,8 @@ cream paper and gold rules. The names and amounts below are made-up test data.
   real older database. There is no destructive fallback.
 - **Every change is recorded.** Adds, edits, deletes and archives are written to an audit log.
 - **Backups are checked.** Backup files are validated before anything is restored, older backup
-  formats still restore, and a safety copy is taken before a restore.
+  formats still restore, and a safety copy is taken before a restore. If the safety copy cannot be
+  saved, nothing is restored.
 
 ## Tech stack
 
@@ -112,4 +113,8 @@ The app is built in small phases, each with its own tests:
   optional PIN lock and Drive backup; the Billing price list; bills paid by cash, UPI or on
   credit, with credit bills linked to the Register; receipt printing and bill images; editing a
   recent bill; masking the register totals; a visual refresh of the whole app in the style of a
-  traditional red cloth-bound account book (*bahi khata*), with a new startup animation.
+  traditional red cloth-bound account book (*bahi khata*), with a new startup animation; a
+  hardening pass: PIN pauses that grow with each wrong try and survive a restart, fingerprint or
+  face unlock, the PIN also guarding the shop details, printer and backup settings, a backup
+  counted only once it is actually saved or sent, restores that finish even if the owner leaves
+  Settings, and screens that move on to the new day at midnight.

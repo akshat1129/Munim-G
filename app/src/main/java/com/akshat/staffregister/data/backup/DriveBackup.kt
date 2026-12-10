@@ -6,6 +6,10 @@ import com.akshat.staffregister.domain.DriveBackupLogic
 import com.akshat.staffregister.domain.DriveFile
 import com.akshat.staffregister.domain.DriveState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,7 +90,12 @@ class DriveBackupManager(
     private val today: () -> String = { Dates.today() },
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    suspend fun backUp(store: DriveStore): DriveRunResult {
+    /** One Drive backup at a time: the daily, after-change and "now" jobs never run side by side (Phase S2). */
+    private val running = Mutex()
+
+    suspend fun backUp(store: DriveStore): DriveRunResult = running.withLock { backUpOnce(store) }
+
+    private suspend fun backUpOnce(store: DriveStore): DriveRunResult {
         return try {
             val s = snapshot()
             val rows = s.rowCount
@@ -96,9 +105,13 @@ class DriveBackupManager(
                 return DriveRunResult.FAILED
             }
             val now = clock()
-            store.upload(DriveBackupLogic.fileName(today(), now), BackupCodec.encode(s))
-            DriveBackupLogic.toDelete(store.list()).forEach { runCatching { store.delete(it.id) } }
-            status.markSuccess(now, rows)
+            // A newer change replaces a waiting job; once an upload has started, it and the tidy-up
+            // of old copies finish first, so a run is never cut off halfway (Phase S2).
+            withContext(NonCancellable) {
+                store.upload(DriveBackupLogic.fileName(today(), now), BackupCodec.encode(s))
+                DriveBackupLogic.toDelete(store.list()).forEach { runCatching { store.delete(it.id) } }
+                status.markSuccess(now, rows)
+            }
             DriveRunResult.DONE
         } catch (e: CancellationException) {
             throw e

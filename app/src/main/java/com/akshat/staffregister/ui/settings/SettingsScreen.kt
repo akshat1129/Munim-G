@@ -12,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -43,6 +42,7 @@ import androidx.compose.material3.TimePicker
 import com.akshat.staffregister.ui.common.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import com.akshat.staffregister.ui.security.LockedPart
 import com.akshat.staffregister.ui.security.SecuritySettingsRows
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -152,16 +152,17 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
                 )
             }
 
+            // With a PIN set, the parts that touch every bill or all the books ask for it (Phase S2).
             SettingsSection("Shop details") {
-                ShopDetailsRows()
+                LockedPart("the shop details") { ShopDetailsRows() }
             }
 
             SettingsSection("Printer") {
-                PrinterRows()
+                LockedPart("the printer") { PrinterRows() }
             }
 
             SettingsSection("Bill images") {
-                BillImageRows()
+                LockedPart("the bill image settings") { BillImageRows() }
             }
 
             SettingsSection("Reminders") {
@@ -221,7 +222,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
             }
 
             SettingsSection("Backup") {
-                BackupSection()
+                LockedPart("backups and restore") { BackupSection() }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 ListItem(
                     headlineContent = { Text("Weekly backup reminder") },

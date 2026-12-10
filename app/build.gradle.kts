@@ -15,8 +15,8 @@ android {
         applicationId = "com.akshat.staffregister"
         minSdk = 26
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.15.1"
+        versionCode = 21
+        versionName = "1.16.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -81,6 +81,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.play.services.auth)
+    // Fingerprint or face unlock for the PIN lock (Phase S2).
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.compose.material.icons.extended)
 
     testImplementation(libs.kotlinx.coroutines.test)

@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akshat.staffregister.data.backup.BackupFormatException
 import com.akshat.staffregister.data.backup.BackupMessages
@@ -31,8 +29,9 @@ import com.akshat.staffregister.ui.common.rememberContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.temporal.ChronoUnit
+import com.akshat.staffregister.data.backup.RestoreRunner
+import com.akshat.staffregister.domain.BackupReminderLogic
+import kotlinx.coroutines.CancellationException
 
 private const val STALE_AFTER_DAYS = 7L
 
@@ -45,34 +44,40 @@ fun BackupSection() {
     val lastBackup by container.backupSettings.lastBackupAt.collectAsStateWithLifecycle()
     val safetyCopyAt by container.backupSettings.safetyCopyAt.collectAsStateWithLifecycle()
 
-    var busy by remember { mutableStateOf(false) }
+    val runner = container.restoreRunner
+    val restoreState by runner.state.collectAsStateWithLifecycle()
+    var working by remember { mutableStateOf(false) }
+    // A restore runs in the app's own scope (Phase S2): leaving Settings does not stop it, and its
+    // result is shown here when Settings is opened again.
+    val busy = working || restoreState == RestoreRunner.State.Running
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupSnapshot?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
-                busy = true
+                working = true
                 try {
                     pending = repo.parseAndValidate(readText(context, uri))
                 } catch (e: BackupFormatException) {
                     message = e.message
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     message = "Could not read that file."
                 } finally {
-                    busy = false
+                    working = false
                 }
             }
         }
     }
 
-    val daysSince = if (lastBackup == 0L) null
-    else ChronoUnit.DAYS.between(Instant.ofEpochMilli(lastBackup), Instant.now())
+    val daysSince = BackupReminderLogic.calendarDaysSince(System.currentTimeMillis(), lastBackup)
     val stale = daysSince == null || daysSince >= STALE_AFTER_DAYS
 
     Column {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        DriveBackupRows(onBusy = { busy = it }, onMessage = { message = it }, onRestoreChosen = { pending = it })
+        DriveBackupRows(busy = busy, onBusy = { working = it }, onMessage = { message = it }, onRestoreChosen = { pending = it })
         ListItem(
             headlineContent = { Text("Last backup file") },
             supportingContent = {
@@ -86,18 +91,20 @@ fun BackupSection() {
         ListItem(
             modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
                 scope.launch {
-                    busy = true
+                    working = true
                     try {
                         createAndShareBackup(context, container)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         message = "Could not create the backup file."
                     } finally {
-                        busy = false
+                        working = false
                     }
                 }
             },
             headlineContent = { Text("Back up now") },
-            supportingContent = { Text("Creates a backup file you can save to Google Drive, send on WhatsApp or email") }
+            supportingContent = { Text("Creates a backup file you can save to Google Drive, send on WhatsApp or email. It counts once you pick where it goes.") }
         )
         ListItem(
             modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { picker.launch(arrayOf("*/*")) },
@@ -108,15 +115,17 @@ fun BackupSection() {
             ListItem(
                 modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
                     scope.launch {
-                        busy = true
+                        working = true
                         try {
                             pending = repo.parseAndValidate(repo.readSafetyCopy())
                         } catch (e: BackupFormatException) {
                             message = e.message
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             message = "Could not read the saved copy."
                         } finally {
-                            busy = false
+                            working = false
                         }
                     }
                 },
@@ -126,6 +135,14 @@ fun BackupSection() {
                 }
             )
         }
+    }
+
+    (restoreState as? RestoreRunner.State.Finished)?.let { done ->
+        LedgerAlertDialog(
+            onDismissRequest = { runner.acknowledge() },
+            text = { Text(done.message) },
+            confirmButton = { TextButton(onClick = { runner.acknowledge() }) { Text("OK") } }
+        )
     }
 
     message?.let {
@@ -146,15 +163,7 @@ fun BackupSection() {
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
-                    scope.launch {
-                        busy = true
-                        message = try {
-                            BackupMessages.resultText(repo.restore(snapshot))
-                        } catch (e: Exception) {
-                            "Restore failed. Your existing data was not changed."
-                        }
-                        busy = false
-                    }
+                    runner.start(snapshot)
                 }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } }

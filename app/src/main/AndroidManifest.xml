@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Google Drive backup (Phase S1) talks to Google over HTTPS. Missing until Phase S2. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -57,6 +59,11 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Told which app a backup file was shared to; only then does it count as a backup (Phase S2). -->
+        <receiver
+            android:name=".ui.settings.BackupSharedReceiver"
+            android:exported="false" />
 
         <!-- Lets the share sheet read the backup file the app creates. -->
         <provider

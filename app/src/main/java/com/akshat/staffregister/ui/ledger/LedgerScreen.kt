@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
 import com.akshat.staffregister.ui.common.AnimatedAmountText
 import com.akshat.staffregister.ui.common.rememberOriginTracker
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +28,6 @@ import com.akshat.staffregister.ui.common.LedgerRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.akshat.staffregister.core.formatInr
 import com.akshat.staffregister.domain.BalanceCalculator
 import com.akshat.staffregister.ui.common.BalanceChip
 import com.akshat.staffregister.ui.common.SimpleFactory

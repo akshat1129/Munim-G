@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +73,7 @@ import com.akshat.staffregister.ui.common.rememberOriginTracker
 import com.akshat.staffregister.ui.ledger.DeleteTransactionDialog
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.akshat.staffregister.ui.common.rememberRetained
 
 /** Changed from the party's account (they need its balance), so tapping one on the daily page opens it. */
 private val ACCOUNT_ONLY = setOf(RegisterEntryType.OPENING_BALANCE, RegisterEntryType.SET_OFF, RegisterEntryType.DISCOUNT)
@@ -99,7 +99,8 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
     val cs = MaterialTheme.colorScheme
     val lc = LocalLedgerColors.current
 
-    var form by remember { mutableStateOf<DailyForm?>(null) }
+    // Retained, so an open form survives the screen being rebuilt (Phase S2).
+    var form by rememberRetained<DailyForm?>("daily-form") { null }
     var justAdded by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var showPicker by remember { mutableStateOf(false) }

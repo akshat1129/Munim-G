@@ -90,7 +90,17 @@ class BillEditTest {
 
     @Test fun cashOrUpiIsRefusedOnceSomethingWasPaid() {
         // A change to Cash or UPI leaves nothing on credit and no customer on the register side.
-        assertEquals(EditBlock.CustomerLocked(80_000), BillEditRules.check(80_000, "a", null, 0))
+        // Phase S2: it gets its own message, not "can't move to another customer".
+        assertEquals(EditBlock.MustStayOnCredit(80_000), BillEditRules.check(80_000, "a", null, 0))
+    }
+
+    @Test fun theCashOrUpiMessageSaysHowMuchMustStayOnCredit() {
+        val m = BillEditRules.message(EditBlock.MustStayOnCredit(80_000), "Ramesh Kumar")
+        assertEquals(
+            "Ramesh Kumar has already paid ₹800 towards this bill, so at least ₹800 must stay on credit. " +
+                "Choose Credit or Part paid, or cancel the bill.",
+            m
+        )
     }
 
     @Test fun theBillStaysWithItsCustomerOnceSomethingWasPaid() {

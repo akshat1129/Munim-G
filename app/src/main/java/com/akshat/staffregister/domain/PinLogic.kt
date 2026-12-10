@@ -7,14 +7,20 @@ import javax.crypto.spec.PBEKeySpec
 
 /**
  * The optional PIN for Register and Billing (scope 12.2). Pure rules, unit tested: the PIN is only
- * ever kept as a salted, slow hash; the app relocks after a minute in the background; a few wrong
- * tries in a row make the owner wait a little before trying again.
+ * ever kept as a salted, slow hash; the app relocks after a minute in the background; after five
+ * wrong tries in a row each further try waits longer (Phase S2): 30 seconds, 1 minute, 5 minutes,
+ * then 15 minutes.
  */
 object PinLogic {
     const val LENGTH = 4
     const val RELOCK_AFTER_MS = 60_000L
     const val TRIES_BEFORE_PAUSE = 5
+
+    /** The first pause, after the fifth wrong try in a row. */
     const val PAUSE_MS = 30_000L
+
+    /** The pause after the 5th, 6th, 7th, and 8th or later wrong try in a row (Phase S2). */
+    val PAUSES_MS = listOf(PAUSE_MS, 60_000L, 5 * 60_000L, 15 * 60_000L)
     private const val ITERATIONS = 120_000
     private const val KEY_BITS = 256
 
@@ -41,9 +47,31 @@ object PinLogic {
     fun shouldRelock(backgroundSince: Long?, now: Long): Boolean =
         backgroundSince != null && now - backgroundSince >= RELOCK_AFTER_MS
 
-    /** Milliseconds still to wait before another try (0 = may try now). */
+    /** How long [wrongInARow] wrong tries in a row make the owner wait (0 = no pause yet). */
+    fun pauseMs(wrongInARow: Int): Long =
+        if (wrongInARow < TRIES_BEFORE_PAUSE) 0L
+        else PAUSES_MS[minOf(wrongInARow - TRIES_BEFORE_PAUSE, PAUSES_MS.size - 1)]
+
+    /**
+     * Milliseconds still to wait before another try (0 = may try now). If the phone's clock was set
+     * back since the last wrong try, the whole pause starts again, so turning the clock back never
+     * shortens it.
+     */
     fun waitMs(wrongInARow: Int, lastWrongAt: Long, now: Long): Long {
-        if (wrongInARow < TRIES_BEFORE_PAUSE) return 0
-        return (lastWrongAt + PAUSE_MS - now).coerceAtLeast(0)
+        val pause = pauseMs(wrongInARow)
+        if (pause == 0L) return 0L
+        val elapsed = now - lastWrongAt
+        if (elapsed < 0) return pause
+        return (pause - elapsed).coerceAtLeast(0)
+    }
+
+    /** "Too many wrong tries. Try again in 45 seconds." (or "in 5 minutes"). */
+    fun waitText(waitMs: Long): String {
+        val seconds = (waitMs + 999) / 1000
+        val time = when {
+            seconds < 60 -> if (seconds == 1L) "1 second" else "$seconds seconds"
+            else -> ((seconds + 59) / 60).let { if (it == 1L) "1 minute" else "$it minutes" }
+        }
+        return "Too many wrong tries. Try again in $time."
     }
 }

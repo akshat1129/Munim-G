@@ -75,8 +75,6 @@ private const val LIFT_DEGREES = 84f
 class PageTurn {
     var forward: Boolean = true
     var active: Boolean = true
-    /** True when the new page is drawn on top (it lands); false on Back (the old page lifts away). */
-    var newOnTop: Boolean = true
 }
 
 /**
@@ -98,7 +96,6 @@ fun pageTurnTransform(clip: Boolean = false): ContentTransform =
 fun <S> turnPages(turn: PageTurn, isForward: (from: S, to: S) -> Boolean): AnimatedContentTransitionScope<S>.() -> ContentTransform = {
     turn.forward = isForward(initialState, targetState)
     turn.active = true
-    turn.newOnTop = true
     pageTurnTransform()
 }
 
@@ -130,15 +127,12 @@ fun Modifier.turningPage(
         .graphicsLayer {
             val p = progress
             if (!turn.active || p == 0f) return@graphicsLayer
-            val lift = when {
-                turn.newOnTop && p < 0f -> -p  // the new page falling into place
-                !turn.newOnTop && p > 0f -> p  // the old page lifting away
-                else -> 0f
-            }
+            // The new page always lands on top (the "old page lifting away" variant was never used
+            // and went in Phase S2).
+            val lift = if (p < 0f) -p else 0f // the new page falling into place
             if (lift > 0f) {
-                // Landing forward hinges on the right; lifting away going back is that same turn
-                // reversed, so it hinges on the right too. The other way round, the left.
-                val hingeRight = turn.forward == turn.newOnTop
+                // Landing forward hinges on the right; going back, on the left.
+                val hingeRight = turn.forward
                 transformOrigin = TransformOrigin(if (hingeRight) 1f else 0f, 0.5f)
                 rotationY = (if (hingeRight) LIFT_DEGREES else -LIFT_DEGREES) * lift
                 cameraDistance = 36f * density
@@ -156,13 +150,12 @@ fun Modifier.turningPage(
             drawContent()
             val p = progress
             if (!turn.active || p == 0f) return@drawWithContent
-            val lifting = (turn.newOnTop && p < 0f) || (!turn.newOnTop && p > 0f)
-            if (lifting) {
+            if (p < 0f) {
                 // Light falls off towards the lifted edge.
-                val lift = if (p < 0f) -p else p
+                val lift = -p
                 val edge = Color.Black.copy(alpha = 0.34f * lift)
                 val hinge = Color.Black.copy(alpha = 0.04f * lift)
-                val hingeRight = turn.forward == turn.newOnTop
+                val hingeRight = turn.forward
                 drawRect(Brush.horizontalGradient(if (hingeRight) listOf(edge, hinge) else listOf(hinge, edge)))
             } else {
                 val covered = if (p > 0f) p else -p

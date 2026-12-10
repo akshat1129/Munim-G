@@ -23,8 +23,13 @@ import com.akshat.staffregister.security.PrefsPinStore
 import com.akshat.staffregister.ui.register.RegisterSettings
 import com.akshat.staffregister.ui.splash.GreetingSettings
 import com.akshat.staffregister.ui.theme.ThemeSettings
+import com.akshat.staffregister.data.backup.RestoreRunner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
+import com.akshat.staffregister.core.TodayClock
 
 /** Simple manual dependency container, created once in [StaffApp]. */
 class AppContainer(context: Context) {
@@ -47,6 +52,15 @@ class AppContainer(context: Context) {
     val pinLock = PinLock(PrefsPinStore(context))
     val driveSettings = DriveSettings(context)
     val driveBackup = DriveBackupManager({ backupRepository.createSnapshot() }, driveSettings)
+
+    /** Work that must outlive any screen (Phase S2). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Today's date, moving on at midnight (Phase S2). */
+    val todayClock = TodayClock(appScope)
+
+    /** Restores run here, not in the Settings screen, so leaving Settings never cancels one (Phase S2). */
+    val restoreRunner = RestoreRunner({ backupRepository.restore(it) }, appScope)
 
     /** Asks the Attendance register to show a date (from the employee calendar or a notification). */
     val attendanceDateRequest = MutableStateFlow<String?>(null)

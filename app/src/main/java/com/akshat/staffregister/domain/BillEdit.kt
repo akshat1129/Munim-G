@@ -11,6 +11,12 @@ sealed interface EditBlock {
 
     /** The customer has paid [paidPaise] towards the bill, so it cannot move to another customer. */
     data class CustomerLocked(val paidPaise: Long) : EditBlock
+
+    /**
+     * The customer has paid [paidPaise] towards the bill, so it cannot change to Cash or UPI paid in
+     * full: at least that much must stay on credit (Phase S2; it used to say "another customer").
+     */
+    data class MustStayOnCredit(val paidPaise: Long) : EditBlock
 }
 
 /**
@@ -44,6 +50,7 @@ object BillEditRules {
      */
     fun check(paidTowardsPaise: Long, oldPartyId: String?, newPartyId: String?, newCreditPaise: Long): EditBlock? = when {
         paidTowardsPaise <= 0 -> null
+        newPartyId == null -> EditBlock.MustStayOnCredit(paidTowardsPaise)
         newPartyId != oldPartyId -> EditBlock.CustomerLocked(paidTowardsPaise)
         newCreditPaise < paidTowardsPaise -> EditBlock.PaidMoreThanCredit(paidTowardsPaise)
         else -> null
@@ -57,6 +64,9 @@ object BillEditRules {
         is EditBlock.CustomerLocked ->
             "$customerName has already paid ${formatInr(block.paidPaise)} towards this bill, " +
                 "so it can't move to another customer. Cancel it and make a new bill instead."
+        is EditBlock.MustStayOnCredit ->
+            "$customerName has already paid ${formatInr(block.paidPaise)} towards this bill, " +
+                "so at least ${formatInr(block.paidPaise)} must stay on credit. Choose Credit or Part paid, or cancel the bill."
     }
 
     /** "6 Dec, 4:40 PM": when the bill was last edited, as shown on the bill. */

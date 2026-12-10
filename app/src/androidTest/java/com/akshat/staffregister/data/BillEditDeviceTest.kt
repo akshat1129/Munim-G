@@ -133,7 +133,7 @@ class BillEditDeviceTest {
         register.addEntry(ramesh, RegisterEntryType.PAYMENT_RECEIVED, today, 10_000, null)
 
         assertEquals(
-            EditResult.Blocked(EditBlock.CustomerLocked(10_000), "Ramesh Kumar"),
+            EditResult.Blocked(EditBlock.MustStayOnCredit(10_000), "Ramesh Kumar"),
             bills.edit(saved.id, cart(1_250), BillPayment.Full(PaymentMode.CASH), today)
         )
         assertEquals(

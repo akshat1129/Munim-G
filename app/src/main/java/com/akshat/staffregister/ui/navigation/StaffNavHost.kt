@@ -15,7 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -192,7 +191,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
         }
     }
 
-    val openSettings: () -> Unit = { nav.navigate(Routes.SETTINGS) }
+    val openSettings: () -> Unit = { nav.go(Routes.SETTINGS) }
 
     CompositionLocalProvider(LocalTransitionOrigin provides origins) {
         NavHost(
@@ -205,7 +204,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
         ) {
             composable(Routes.ATTENDANCE) { LateralPageOf(this, slide) {
                 AttendanceLateral(
-                    onOpenAccount = { nav.navigate(Routes.account(it)) },
+                    onOpenAccount = { nav.go(Routes.account(it)) },
                     onOpenSettings = openSettings,
                     bottomBar = bottomBar
                 )
@@ -214,12 +213,12 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                 PinGate("Register", bottomBar) {
                     RegisterScreen(
                         onOpenSettings = openSettings,
-                        onOpenParty = { nav.navigate(Routes.party(it)) },
+                        onOpenParty = { nav.go(Routes.party(it)) },
                         onOpenArchived = {
                             origins.origin = TransformOrigin.Center
-                            nav.navigate(Routes.ARCHIVED_PARTIES)
+                            nav.go(Routes.ARCHIVED_PARTIES)
                         },
-                        onOpenBill = { nav.navigate(Routes.bill(it)) },
+                        onOpenBill = { nav.go(Routes.bill(it)) },
                         bottomBar = bottomBar
                     )
                 }
@@ -228,8 +227,8 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                 PinGate("Billing", bottomBar) {
                     BillingScreen(
                         onOpenSettings = openSettings,
-                        onOpenItems = { nav.navigate(Routes.ITEMS) },
-                        onOpenBill = { nav.navigate(Routes.bill(it)) },
+                        onOpenItems = { nav.go(Routes.ITEMS) },
+                        onOpenBill = { nav.go(Routes.bill(it)) },
                         bottomBar = bottomBar
                     )
                 }
@@ -243,7 +242,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                     AccountScreen(
                         employeeId = id,
                         onOpenDate = { date -> container.attendanceDateRequest.value = date },
-                        onBack = { nav.popBackStack() }
+                        onBack = { nav.back() }
                     )
                 }
             }
@@ -255,20 +254,20 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                 if (id != null) PinGate("Register") {
                     PartyAccountScreen(
                         partyId = id,
-                        onBack = { nav.popBackStack() },
+                        onBack = { nav.back() },
                         // The linked side replaces this account, so Back still returns to the list.
-                        onOpenParty = { other -> nav.navigate(Routes.party(other)) { popUpTo(Routes.PARTY) { inclusive = true } } },
-                        onOpenBill = { nav.navigate(Routes.bill(it)) }
+                        onOpenParty = { other -> nav.go(Routes.party(other)) { popUpTo(Routes.PARTY) { inclusive = true } } },
+                        onOpenBill = { nav.go(Routes.bill(it)) }
                     )
                 }
             }
             composable(Routes.ARCHIVED_PARTIES) {
                 PinGate("Register") {
-                    ArchivedPartiesScreen(onOpenParty = { nav.navigate(Routes.party(it)) }, onBack = { nav.popBackStack() })
+                    ArchivedPartiesScreen(onOpenParty = { nav.go(Routes.party(it)) }, onBack = { nav.back() })
                 }
             }
             composable(Routes.ITEMS) {
-                PinGate("Billing") { ItemsScreen(onBack = { nav.popBackStack() }) }
+                PinGate("Billing") { ItemsScreen(onBack = { nav.back() }) }
             }
             composable(
                 route = Routes.BILL,
@@ -276,22 +275,22 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("billId")
                 if (id != null) PinGate("Billing") {
-                    BillScreen(billId = id, onBack = { nav.popBackStack() }, onOpenItems = { nav.navigate(Routes.ITEMS) })
+                    BillScreen(billId = id, onBack = { nav.back() }, onOpenItems = { nav.go(Routes.ITEMS) })
                 }
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onOpenInactive = {
                         origins.origin = TransformOrigin.Center
-                        nav.navigate(Routes.INACTIVE)
+                        nav.go(Routes.INACTIVE)
                     }
                 )
             }
             composable(Routes.INACTIVE) {
                 InactiveEmployeesScreen(
-                    onOpenAccount = { nav.navigate(Routes.account(it)) },
-                    onBack = { nav.popBackStack() }
+                    onOpenAccount = { nav.go(Routes.account(it)) },
+                    onBack = { nav.back() }
                 )
             }
         }
@@ -314,3 +313,19 @@ private fun androidx.navigation.NavHostController.navigateTopLevel(route: String
         restoreState = true
     }
 }
+
+/**
+ * Opens [route] only while the current screen is fully on screen (Phase S2). A second tap during
+ * the slide or page turn is ignored, so a quick double tap never opens the same screen twice.
+ */
+private fun androidx.navigation.NavHostController.go(route: String, builder: androidx.navigation.NavOptionsBuilder.() -> Unit = {}) {
+    if (isSettled()) navigate(route, builder)
+}
+
+/** Goes back one screen, ignoring a second tap while the first is still animating (Phase S2). */
+private fun androidx.navigation.NavHostController.back() {
+    if (isSettled()) popBackStack()
+}
+
+private fun androidx.navigation.NavHostController.isSettled(): Boolean =
+    currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ?: true

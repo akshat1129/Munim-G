@@ -40,4 +40,14 @@ class BackupReminderLogicTest {
         assertNull(BackupReminderLogic.daysSince(now, 0))
         assertEquals(9L, BackupReminderLogic.daysSince(now, now - 9 * day - 1_000))
     }
+
+    @Test fun backupAgeIsCountedInCalendarDays() {
+        // Phase S2: a backup at 11 PM is "yesterday" at 9 AM the next day, not "today".
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        fun at(d: Int, h: Int) = java.time.ZonedDateTime.of(2026, 12, d, h, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertNull(BackupReminderLogic.calendarDaysSince(at(11, 9), 0, zone))
+        assertEquals(0L, BackupReminderLogic.calendarDaysSince(at(11, 23), at(11, 1), zone))
+        assertEquals(1L, BackupReminderLogic.calendarDaysSince(at(12, 9), at(11, 23), zone))
+        assertEquals(7L, BackupReminderLogic.calendarDaysSince(at(18, 0), at(11, 23), zone))
+    }
 }

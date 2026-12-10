@@ -60,7 +60,7 @@ fun driveStatusText(state: DriveState, lastSuccessAt: Long, error: String?): Str
  * ([onRestoreChosen]).
  */
 @Composable
-fun DriveBackupRows(onBusy: (Boolean) -> Unit, onMessage: (String) -> Unit, onRestoreChosen: (BackupSnapshot) -> Unit) {
+fun DriveBackupRows(busy: Boolean, onBusy: (Boolean) -> Unit, onMessage: (String) -> Unit, onRestoreChosen: (BackupSnapshot) -> Unit) {
     val context = LocalContext.current
     val container = rememberContainer()
     val settings = container.driveSettings
@@ -124,7 +124,8 @@ fun DriveBackupRows(onBusy: (Boolean) -> Unit, onMessage: (String) -> Unit, onRe
                     Text(if (state == DriveState.FAILED) "Retry" else "Back up now")
                 }
             }
-            TextButton(onClick = {
+            // Greyed out while a restore or another Drive call runs, so taps never start two at once (Phase S2).
+            TextButton(enabled = !busy, onClick = {
                 scope.launch {
                     onBusy(true)
                     try {

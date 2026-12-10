@@ -1,19 +1,34 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What Android's own backup (Google's phone backup) and a phone-to-phone transfer may copy,
+   on Android 12 and newer. Android 11 and older read backup_rules.xml instead; keep the two the same.
+
+   Copied: the database (all three laterals) and the everyday preferences.
+   Left out (Phase S2):
+     - security.xml: the PIN, its wrong-try pause and the fingerprint/face switch. A phone restored
+       from a backup starts without a PIN, as with the app's own backups (Phase S1).
+     - drive_backup.xml: the Drive sign-in state. A new phone must turn Drive on again.
+     - files/backups: the app's safety copies, full plain copies of the books.
+     - files/debug-prints: the pretend printer's output (debug builds only).
+     - WorkManager's own database: the background jobs are set up again when the app starts.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="security.xml" />
+        <exclude domain="sharedpref" path="drive_backup.xml" />
+        <exclude domain="file" path="backups/" />
+        <exclude domain="file" path="debug-prints/" />
+        <exclude domain="database" path="androidx.work.workdb" />
+        <exclude domain="database" path="androidx.work.workdb-shm" />
+        <exclude domain="database" path="androidx.work.workdb-wal" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="security.xml" />
+        <exclude domain="sharedpref" path="drive_backup.xml" />
+        <exclude domain="file" path="backups/" />
+        <exclude domain="file" path="debug-prints/" />
+        <exclude domain="database" path="androidx.work.workdb" />
+        <exclude domain="database" path="androidx.work.workdb-shm" />
+        <exclude domain="database" path="androidx.work.workdb-wal" />
     </device-transfer>
-    -->
 </data-extraction-rules>

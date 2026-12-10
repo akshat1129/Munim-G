@@ -49,7 +49,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             container.database.backupDao().itemCount() > 0 ||
                             container.database.backupDao().billCount() > 0
                         if (BackupReminderLogic.shouldRemind(now, lastBackup, backup.baselineAt, settings.lastBackupReminderAt, hasData)) {
-                            Notifications.postBackupReminder(app, BackupReminderLogic.daysSince(now, lastBackup))
+                            Notifications.postBackupReminder(app, BackupReminderLogic.calendarDaysSince(now, lastBackup))
                             settings.lastBackupReminderAt = now
                         }
                     }

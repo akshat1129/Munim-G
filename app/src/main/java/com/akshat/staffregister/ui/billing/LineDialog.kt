@@ -63,6 +63,7 @@ import com.akshat.staffregister.domain.LineError
 import com.akshat.staffregister.domain.LineInput
 import com.akshat.staffregister.domain.model.PricingUnit
 import com.akshat.staffregister.ui.common.GrowInDialog
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** What the line dialog is for: an item from the list, or a line already in the cart. */
 data class LineTarget(
@@ -108,11 +109,12 @@ fun LineDialog(
     val cs = MaterialTheme.colorScheme
     val unit = target.unit
     val existing = target.existing
-    var rateText by remember { mutableStateOf(paiseToInput(existing?.ratePaise ?: target.listPricePaise)) }
-    var byAmount by remember { mutableStateOf(existing?.byAmount == true) }
+    // Saveable, so typed text survives the screen being rebuilt (Phase S2).
+    var rateText by rememberSaveable { mutableStateOf(paiseToInput(existing?.ratePaise ?: target.listPricePaise)) }
+    var byAmount by rememberSaveable { mutableStateOf(existing?.byAmount == true) }
     // Loose quantities are typed in the big unit (kg, litre) unless small (g, ml) is chosen;
     // items priced per 100 g start in grams.
-    var bigUnit by remember {
+    var bigUnit by rememberSaveable {
         mutableStateOf(
             when {
                 existing != null && !existing.byAmount -> existing.quantityMilli >= 1000
@@ -120,7 +122,7 @@ fun LineDialog(
             }
         )
     }
-    var quantity by remember {
+    var quantity by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(
             selected(
                 when {
@@ -133,7 +135,9 @@ fun LineDialog(
             )
         )
     }
-    var amount by remember { mutableStateOf(selected(if (existing?.byAmount == true) paiseToInput(existing.amountPaise) else "")) }
+    var amount by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(selected(if (existing?.byAmount == true) paiseToInput(existing.amountPaise) else ""))
+    }
     var showError by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(byAmount) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }

@@ -317,4 +317,32 @@ class BackupRestoreTest {
         val setOff = db.backupDao().registerEntries().first { it.type == RegisterEntryType.SET_OFF }
         assertEquals(2, register.deleteEntry(setOff.id).size)
     }
+
+    // ----- Phase S2 -----
+
+    @Test fun noSafetyCopyMeansNothingIsRestored() = runBlocking {
+        seedPhone()
+        // A plain file where the safety folder should be: the safety copy cannot be written.
+        val blocked = File(context.cacheDir, "restore-test-blocked").apply { deleteRecursively(); writeText("x") }
+        val stuck = BackupRepository(db, BackupSettings(context), blocked)
+        try {
+            stuck.restore(attendanceSnapshot(version = 1))
+            org.junit.Assert.fail("The restore should have been refused")
+        } catch (e: com.akshat.staffregister.data.backup.SafetyCopyException) {
+            // expected
+        } finally {
+            blocked.delete()
+        }
+        // The phone's data is exactly as it was.
+        assertEquals(listOf("old"), db.backupDao().employees().map { it.id })
+        assertEquals(listOf("p1"), db.backupDao().parties().map { it.id })
+    }
+
+    @Test fun makingTheFileAloneDoesNotCountAsABackup() = runBlocking {
+        val settings = BackupSettings(context)
+        settings.markBackup(1_000L)
+        repo.exportToFile(File(context.cacheDir, "restore-test"))
+        // Only picking an app in the share sheet counts (BackupSharedReceiver).
+        assertEquals(1_000L, settings.lastBackupAt.value)
+    }
 }

@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.akshat.staffregister.domain.TodayFollow
+import com.akshat.staffregister.ui.common.followToday
 
 data class AttendanceRow(
     val employeeId: String,
@@ -45,7 +47,14 @@ class AttendanceViewModel(private val container: AppContainer) : ViewModel() {
 
     private val employees = container.employeeRepository
     private val attendance = container.attendanceRepository
-    private val selectedDate = MutableStateFlow(Dates.today())
+    private val selectedDate = MutableStateFlow(container.todayClock.today.value)
+
+    init {
+        // The Today page left open moves on to the new day at midnight (Phase S2).
+        followToday(container.todayClock.today) { old, new ->
+            selectedDate.value = TodayFollow.date(selectedDate.value, old, new)
+        }
+    }
 
     val uiState: StateFlow<AttendanceUiState> = selectedDate.flatMapLatest { date ->
         combine(

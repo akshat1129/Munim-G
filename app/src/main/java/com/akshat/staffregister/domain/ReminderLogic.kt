@@ -1,6 +1,8 @@
 package com.akshat.staffregister.domain
 
+import com.akshat.staffregister.core.Dates
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 object ReminderTimes {
@@ -50,4 +52,12 @@ object BackupReminderLogic {
     /** Whole days since the last backup, or null if there has never been one. */
     fun daysSince(nowMillis: Long, lastBackupAt: Long): Long? =
         if (lastBackupAt <= 0) null else (nowMillis - lastBackupAt) / DAY_MS
+
+    /**
+     * Calendar days since the last backup, as the owner counts them (Phase S2): a backup at 11 PM
+     * is "yesterday" the next morning. Null if there has never been one.
+     */
+    fun calendarDaysSince(nowMillis: Long, lastBackupAt: Long, zone: ZoneId = ZoneId.systemDefault()): Long? =
+        if (lastBackupAt <= 0) null
+        else Dates.daysBetween(Dates.dateOf(lastBackupAt, zone), Dates.dateOf(nowMillis, zone)).coerceAtLeast(0)
 }

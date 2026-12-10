@@ -220,6 +220,12 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
                         is EditResult.Blocked -> SaveOutcome.Refused(BillEditRules.message(r.block, r.customerName))
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Never crash the app over a failed save (Phase S2): the database rolled back, so
+                // nothing was written, and the cart is still here to try again.
+                SaveOutcome.Refused("The bill was not saved. Nothing was changed: try again.")
             } finally {
                 saving.value = false
             }

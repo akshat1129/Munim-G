@@ -3,6 +3,10 @@ package com.akshat.staffregister.data.backup
 import com.akshat.staffregister.domain.DriveBackupLogic
 import com.akshat.staffregister.domain.DriveFile
 import com.akshat.staffregister.domain.DriveState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -125,5 +129,53 @@ class DriveBackupTest {
         (2..20).forEach { d -> today = "2026-12-%02d".format(d); manager.backUp(drive) }
         assertEquals(14, drive.files.size)
         assertEquals("2026-12-07", drive.files.map { DriveBackupLogic.dateOf(it.first.name)!! }.min())
+    }
+
+    // ----- Phase S2 -----
+
+    /** A Drive whose uploads wait until [gate] opens, counting how many run at once. */
+    private class SlowDrive : DriveStore {
+        val gate = CompletableDeferred<Unit>()
+        var running = 0
+        var mostAtOnce = 0
+        var uploads = 0
+        override suspend fun list() = emptyList<DriveFile>()
+        override suspend fun upload(name: String, text: String): DriveFile {
+            running++
+            mostAtOnce = maxOf(mostAtOnce, running)
+            gate.await()
+            running--
+            uploads++
+            return DriveFile("f$uploads", name, uploads.toLong())
+        }
+        override suspend fun download(id: String) = ""
+        override suspend fun delete(id: String) {}
+    }
+
+    @Test fun runsNeverOverlap() = runTest {
+        val drive = SlowDrive()
+        val manager = DriveBackupManager({ sampleSnapshot() }, MemoryStatus(), { "2026-12-05" }, { 1L })
+        val a = launch { manager.backUp(drive) }
+        val b = launch { manager.backUp(drive) }
+        advanceUntilIdle()
+        assertEquals(1, drive.mostAtOnce)
+        drive.gate.complete(Unit)
+        a.join(); b.join()
+        assertEquals(2, drive.uploads)
+        assertEquals(1, drive.mostAtOnce)
+    }
+
+    @Test fun anUploadThatHasStartedIsNotCutOff() = runTest {
+        val drive = SlowDrive()
+        val status = MemoryStatus()
+        val manager = DriveBackupManager({ sampleSnapshot() }, status, { "2026-12-05" }, { 7L })
+        val job = launch { manager.backUp(drive) }
+        advanceUntilIdle() // the upload is under way
+        val cancelling = launch { job.cancelAndJoin() } // a newer change replaces the job
+        advanceUntilIdle()
+        drive.gate.complete(Unit)
+        cancelling.join()
+        assertEquals(1, drive.uploads)
+        assertEquals(7L, status.lastSuccessAt)
     }
 }
