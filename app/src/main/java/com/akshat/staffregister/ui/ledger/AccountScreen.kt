@@ -90,7 +90,6 @@ import com.akshat.staffregister.ui.common.WorkDatePickerDialog
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.akshat.staffregister.ui.settings.backupStatusLabel
 import com.akshat.staffregister.ui.settings.createAndShareBackup
-import com.akshat.staffregister.ui.security.UnlockDialog
 import kotlinx.coroutines.launch
 import com.akshat.staffregister.ui.common.rememberRetained
 
@@ -138,7 +137,6 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
     var deleteStep by remember { mutableIntStateOf(0) } // 0 = none, 1 = summary, 2 = type the name
     var typedName by remember { mutableStateOf("") }
     var infoMessage by remember { mutableStateOf<String?>(null) }
-    var unlockForBackup by remember { mutableStateOf(false) }
     var pickingFrom by remember { mutableStateOf(false) }
     var pickingTo by remember { mutableStateOf(false) }
 
@@ -586,10 +584,8 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
                     )
                     Spacer(Modifier.height(8.dp))
                     Text("Last backup: ${backupStatusLabel(lastBackup)}")
-                    // The backup holds the Register and Billing too, so a set PIN is asked first (Phase S2).
                     TextButton(onClick = {
-                        if (container.pinLock.locked.value) unlockForBackup = true
-                        else scope.launch {
+                        scope.launch {
                             try {
                                 createAndShareBackup(context, container)
                             } catch (e: Exception) {
@@ -597,22 +593,6 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
                             }
                         }
                     }) { Text("Back up now") }
-                    if (unlockForBackup) {
-                        UnlockDialog(
-                            what = "the backup",
-                            onDismiss = { unlockForBackup = false },
-                            onUnlocked = {
-                                unlockForBackup = false
-                                scope.launch {
-                                    try {
-                                        createAndShareBackup(context, container)
-                                    } catch (e: Exception) {
-                                        infoMessage = "Could not create the backup file."
-                                    }
-                                }
-                            }
-                        )
-                    }
                     Text(
                         "A safety copy is also saved automatically, and Settings → Backup → \"Undo last restore or delete\" can bring everything back.",
                         style = MaterialTheme.typography.bodySmall

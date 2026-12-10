@@ -68,6 +68,7 @@ import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.ui.common.GrowInDialog
 import com.akshat.staffregister.ui.register.label
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.akshat.staffregister.ui.theme.LocalLedgerColors
 
 /** The shared dialog card. */
 @Composable
@@ -258,7 +259,8 @@ fun DiscountDialog(currentPaise: Long, subtotalPaise: Long, origin: Offset?, onD
 enum class PaymentStep { CHOOSE, CREDIT, PART_PAID }
 
 /**
- * How the bill is paid (scope 9.3). Cash and UPI save it at once, paid in full. Credit and Part paid
+ * How the bill is paid (scope 9.3). Cash and UPI save it at once, paid in full; for cash the owner may
+ * first type the cash given to see the change to return (Phase S3, not saved). Credit and Part paid
  * need a saved customer ([creditParty]; null when the bill has none) and say which register the
  * unpaid part goes to before saving.
  */
@@ -280,6 +282,7 @@ fun PaymentDialog(
 ) {
     val cs = MaterialTheme.colorScheme
     var step by remember { mutableStateOf(startStep) }
+    var cashGiven by rememberSaveable { mutableStateOf("") }
     DialogCard(origin, onDismiss) {
         when (step) {
             PaymentStep.CHOOSE -> {
@@ -287,7 +290,9 @@ fun PaymentDialog(
                 Text(customerLabel, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 MoneyText(formatInr(totalPaise), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
+                CashGivenField(totalPaise, cashGiven) { cashGiven = it }
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { onPay(BillPayment.Full(PaymentMode.CASH)) }, enabled = !saving, modifier = Modifier.weight(1f).height(56.dp)) {
                         Icon(Icons.Default.Payments, contentDescription = null)
@@ -353,6 +358,41 @@ fun PaymentDialog(
             }
         }
     }
+}
+
+/**
+ * "Cash given" with the change to return under it (Phase S3). Only a help for counting change: it is
+ * not saved, and the bill is still saved as paid in full when Cash is pressed.
+ */
+@Composable
+private fun CashGivenField(totalPaise: Long, text: String, onText: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val lc = LocalLedgerColors.current
+    val change = BillMath.cashChange(totalPaise, parseRupeesToPaise(text))
+    OutlinedTextField(
+        value = text,
+        onValueChange = { v -> onText(v.filter { it.isDigit() || it == '.' }.take(12)) },
+        label = { Text("Cash given (₹)") },
+        placeholder = { Text("Optional, to work out change") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        supportingText = {
+            when {
+                change == null -> Unit
+                change >= 0 -> Text(
+                    if (change == 0L) "Exact amount, no change" else "Change to return: ${formatInr(change)}",
+                    color = lc.moneyIn, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                else -> Text(
+                    "${formatInr(-change)} short",
+                    color = cs.error, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 /** "On credit: ₹250. Goes on today's Daily Panna, in Ramesh Kumar's account in the Main register." */

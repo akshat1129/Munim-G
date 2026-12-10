@@ -19,6 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.ui.common.LateralTopBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material3.Icon
+import com.akshat.staffregister.ui.common.IconButton
 
 private val RegisterTabs = listOf("Daily Panna", "Register", "Local")
 
@@ -27,7 +31,8 @@ private val RegisterTabs = listOf("Daily Panna", "Register", "Local")
 fun RegisterScreen(
     onOpenSettings: () -> Unit,
     onOpenParty: (String) -> Unit,
-    onOpenArchived: () -> Unit,
+    /** Customers and suppliers (Phase S3); true opens it on the archived ones. */
+    onOpenParties: (archived: Boolean) -> Unit,
     onOpenBill: (String) -> Unit,
     bottomBar: @Composable () -> Unit
 ) {
@@ -42,7 +47,13 @@ fun RegisterScreen(
                 tabs = RegisterTabs,
                 selectedTab = pager.currentPage,
                 onSelectTab = { scope.launch { pager.slideToTab(it) } },
-                tabPosition = { pager.currentPage + pager.currentPageOffsetFraction }
+                tabPosition = { pager.currentPage + pager.currentPageOffsetFraction },
+                // Where Billing has its Items button (Phase S3).
+                extraActions = {
+                    IconButton(onClick = { onOpenParties(false) }) {
+                        Icon(Icons.Default.Groups, contentDescription = "Customers and suppliers")
+                    }
+                }
             )
         },
         bottomBar = bottomBar,
@@ -59,8 +70,8 @@ fun RegisterScreen(
             CompositionLocalProvider(LocalPageShowing provides (page == pager.currentPage)) {
                 when (page) {
                     0 -> DailyPage(onOpenParty, onOpenBill)
-                    1 -> PartyListPage(RegisterBook.MAIN, onOpenParty, onOpenArchived)
-                    else -> PartyListPage(RegisterBook.LOCAL, onOpenParty, onOpenArchived)
+                    1 -> PartyListPage(RegisterBook.MAIN, onOpenParty) { onOpenParties(true) }
+                    else -> PartyListPage(RegisterBook.LOCAL, onOpenParty) { onOpenParties(true) }
                 }
             }
         }

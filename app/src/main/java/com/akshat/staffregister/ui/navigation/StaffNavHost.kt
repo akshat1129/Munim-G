@@ -43,13 +43,12 @@ import com.akshat.staffregister.ui.common.LocalTransitionOrigin
 import com.akshat.staffregister.ui.common.TransitionOriginHolder
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.akshat.staffregister.ui.ledger.AccountScreen
-import com.akshat.staffregister.ui.register.ArchivedPartiesScreen
 import com.akshat.staffregister.ui.register.PartyAccountScreen
 import com.akshat.staffregister.ui.register.RegisterScreen
-import com.akshat.staffregister.ui.security.PinGate
 import com.akshat.staffregister.ui.settings.InactiveEmployeesScreen
 import com.akshat.staffregister.ui.settings.NotificationPermissionPrompt
 import com.akshat.staffregister.ui.settings.SettingsScreen
+import com.akshat.staffregister.ui.register.ManagePartiesScreen
 
 object Routes {
     const val ATTENDANCE = "attendance"
@@ -59,7 +58,8 @@ object Routes {
     const val INACTIVE = "inactive"
     const val ACCOUNT = "account/{employeeId}"
     const val PARTY = "party/{partyId}"
-    const val ARCHIVED_PARTIES = "parties/archived"
+    const val PARTIES = "parties?archived={archived}"
+    fun parties(archived: Boolean = false) = "parties?archived=$archived"
     const val ITEMS = "billing/items"
     const val BILL = "billing/bill/{billId}"
     fun party(partyId: String) = "party/$partyId"
@@ -210,28 +210,24 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                 )
             } }
             composable(Routes.REGISTER) { LateralPageOf(this, slide) {
-                PinGate("Register", bottomBar) {
-                    RegisterScreen(
-                        onOpenSettings = openSettings,
-                        onOpenParty = { nav.go(Routes.party(it)) },
-                        onOpenArchived = {
-                            origins.origin = TransformOrigin.Center
-                            nav.go(Routes.ARCHIVED_PARTIES)
-                        },
-                        onOpenBill = { nav.go(Routes.bill(it)) },
-                        bottomBar = bottomBar
-                    )
-                }
+                RegisterScreen(
+                    onOpenSettings = openSettings,
+                    onOpenParty = { nav.go(Routes.party(it)) },
+                    onOpenParties = { archived ->
+                        origins.origin = TransformOrigin.Center
+                        nav.go(Routes.parties(archived))
+                    },
+                    onOpenBill = { nav.go(Routes.bill(it)) },
+                    bottomBar = bottomBar
+                )
             } }
             composable(Routes.BILLING) { LateralPageOf(this, slide) {
-                PinGate("Billing", bottomBar) {
-                    BillingScreen(
-                        onOpenSettings = openSettings,
-                        onOpenItems = { nav.go(Routes.ITEMS) },
-                        onOpenBill = { nav.go(Routes.bill(it)) },
-                        bottomBar = bottomBar
-                    )
-                }
+                BillingScreen(
+                    onOpenSettings = openSettings,
+                    onOpenItems = { nav.go(Routes.ITEMS) },
+                    onOpenBill = { nav.go(Routes.bill(it)) },
+                    bottomBar = bottomBar
+                )
             } }
             composable(
                 route = Routes.ACCOUNT,
@@ -251,32 +247,33 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                 arguments = listOf(navArgument("partyId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("partyId")
-                if (id != null) PinGate("Register") {
-                    PartyAccountScreen(
-                        partyId = id,
-                        onBack = { nav.back() },
-                        // The linked side replaces this account, so Back still returns to the list.
-                        onOpenParty = { other -> nav.go(Routes.party(other)) { popUpTo(Routes.PARTY) { inclusive = true } } },
-                        onOpenBill = { nav.go(Routes.bill(it)) }
-                    )
-                }
+                if (id != null) PartyAccountScreen(
+                    partyId = id,
+                    onBack = { nav.back() },
+                    // The linked side replaces this account, so Back still returns to the list.
+                    onOpenParty = { other -> nav.go(Routes.party(other)) { popUpTo(Routes.PARTY) { inclusive = true } } },
+                    onOpenBill = { nav.go(Routes.bill(it)) }
+                )
             }
-            composable(Routes.ARCHIVED_PARTIES) {
-                PinGate("Register") {
-                    ArchivedPartiesScreen(onOpenParty = { nav.go(Routes.party(it)) }, onBack = { nav.back() })
-                }
+            composable(
+                route = Routes.PARTIES,
+                arguments = listOf(navArgument("archived") { type = NavType.BoolType; defaultValue = false })
+            ) { backStackEntry ->
+                ManagePartiesScreen(
+                    startArchived = backStackEntry.arguments?.getBoolean("archived") == true,
+                    onOpenParty = { nav.go(Routes.party(it)) },
+                    onBack = { nav.back() }
+                )
             }
             composable(Routes.ITEMS) {
-                PinGate("Billing") { ItemsScreen(onBack = { nav.back() }) }
+                ItemsScreen(onBack = { nav.back() })
             }
             composable(
                 route = Routes.BILL,
                 arguments = listOf(navArgument("billId") { type = NavType.StringType })
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("billId")
-                if (id != null) PinGate("Billing") {
-                    BillScreen(billId = id, onBack = { nav.back() }, onOpenItems = { nav.go(Routes.ITEMS) })
-                }
+                if (id != null) BillScreen(billId = id, onBack = { nav.back() }, onOpenItems = { nav.go(Routes.ITEMS) })
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(

@@ -42,7 +42,6 @@ import androidx.compose.material3.TimePicker
 import com.akshat.staffregister.ui.common.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import com.akshat.staffregister.ui.security.LockedPart
 import com.akshat.staffregister.ui.security.SecuritySettingsRows
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +68,7 @@ import com.akshat.staffregister.ui.common.SimpleFactory
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.akshat.staffregister.ui.ledger.LedgerViewModel
 import com.akshat.staffregister.ui.theme.ThemeMode
+import com.akshat.staffregister.ui.security.expectReturn
 
 private fun ThemeMode.label(): String = when (this) {
     ThemeMode.SYSTEM -> "System default"
@@ -152,17 +152,16 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
                 )
             }
 
-            // With a PIN set, the parts that touch every bill or all the books ask for it (Phase S2).
             SettingsSection("Shop details") {
-                LockedPart("the shop details") { ShopDetailsRows() }
+                ShopDetailsRows()
             }
 
             SettingsSection("Printer") {
-                LockedPart("the printer") { PrinterRows() }
+                PrinterRows()
             }
 
             SettingsSection("Bill images") {
-                LockedPart("the bill image settings") { BillImageRows() }
+                BillImageRows()
             }
 
             SettingsSection("Reminders") {
@@ -222,11 +221,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
             }
 
             SettingsSection("Backup") {
-                LockedPart("backups and restore") { BackupSection() }
+                BackupSection()
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 ListItem(
                     headlineContent = { Text("Weekly backup reminder") },
-                    supportingContent = { Text("Reminds you if there has been no backup for 7 days") },
+                    supportingContent = { Text("At 8:30 PM, if there has been no backup for 7 days") },
                     trailingContent = {
                         Switch(
                             checked = config.backupEnabled,
@@ -236,11 +235,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
                             }
                         )
                     }
-                )
-                ListItem(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = config.backupEnabled) { pickerFor = ReminderKind.BACKUP },
-                    headlineContent = { Text("Backup reminder time") },
-                    supportingContent = { Text(formatMinutes(config.backupMinutes)) }
                 )
             }
         }
@@ -279,8 +273,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
         ReminderTimeDialog(
             title = when (kind) {
                 ReminderKind.FIRST -> "First half reminder"
-                ReminderKind.SECOND -> "Second half reminder"
-                ReminderKind.BACKUP -> "Backup reminder time"
+                else -> "Second half reminder"
             },
             initialMinutes = config.minutesFor(kind),
             onDismiss = { pickerFor = null },
@@ -355,6 +348,7 @@ private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.expectReturn()
     runCatching { context.startActivity(intent) }
 }
 
@@ -362,5 +356,6 @@ private fun openExactAlarmSettings(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.expectReturn()
     runCatching { context.startActivity(intent) }
 }

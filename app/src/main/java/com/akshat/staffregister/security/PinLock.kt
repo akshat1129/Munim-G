@@ -19,6 +19,8 @@ interface PinStore {
     var wrongInARow: Int
     var lastWrongAt: Long
     var biometricOn: Boolean
+    /** How long the app may be away before it locks again (Phase S3; 0 = immediately). */
+    var lockAfterMs: Long
 }
 
 class PrefsPinStore(context: Context) : PinStore {
@@ -43,12 +45,16 @@ class PrefsPinStore(context: Context) : PinStore {
     override var biometricOn: Boolean
         get() = prefs.getBoolean("biometric_on", false)
         set(value) { prefs.edit().putBoolean("biometric_on", value).commit() }
+
+    override var lockAfterMs: Long
+        get() = prefs.getLong("lock_after_ms", PinLogic.DEFAULT_LOCK_AFTER_MS)
+        set(value) { prefs.edit().putLong("lock_after_ms", value).commit() }
 }
 
 /**
- * The PIN lock for Register, Billing and the locked parts of Settings (scope 12.2, Phase S2).
- * Locked whenever a PIN is set and it has not been entered in this visit. Unlocking lasts until the
- * app has been in the background for a minute (or the app is closed). Attendance never asks for it.
+ * The app lock (scope 12.2; the whole app since Phase S3). Locked whenever a PIN is set and it has
+ * not been entered in this visit. Unlocking lasts until the app has been away for the chosen time
+ * ([lockAfterMs], immediately by default) or is closed.
  *
  * Every PIN typed anywhere (the lock screen, Change PIN, Remove PIN, turning fingerprint unlock on)
  * goes through [unlock] or [confirm], so all of them count towards the same pause, and the count is
@@ -59,14 +65,32 @@ class PinLock(private val store: PinStore, private val clock: () -> Long = Syste
     val hasPin: StateFlow<Boolean> = _hasPin.asStateFlow()
 
     private val _locked = MutableStateFlow(store.hash != null)
-    /** True while Register, Billing and the locked parts of Settings must ask for the PIN. */
+    /** True while the app must show the lock screen. */
     val locked: StateFlow<Boolean> = _locked.asStateFlow()
 
     private val _biometricOn = MutableStateFlow(store.hash != null && store.biometricOn)
     /** True when fingerprint or face may open the lock as well as the PIN (Phase S2). */
     val biometricOn: StateFlow<Boolean> = _biometricOn.asStateFlow()
 
+    private val _lockAfterMs = MutableStateFlow(store.lockAfterMs)
+    /** How long the app may be away before it locks again (Phase S3). */
+    val lockAfterMs: StateFlow<Long> = _lockAfterMs.asStateFlow()
+
     private var backgroundSince: Long? = null
+    private var returnExpectedAt: Long? = null
+
+    fun setLockAfter(ms: Long) {
+        store.lockAfterMs = ms
+        _lockAfterMs.value = ms
+    }
+
+    /**
+     * The app is about to open another app for the owner (share sheet, file picker, Google sign-in):
+     * coming back from it soon does not lock (Phase S3).
+     */
+    fun expectReturn() {
+        returnExpectedAt = clock()
+    }
 
     /** Milliseconds to wait before the next try after several wrong ones (0 = may try). */
     @Synchronized
@@ -154,7 +178,10 @@ class PinLock(private val store: PinStore, private val clock: () -> Long = Syste
     }
 
     fun onForeground() {
-        if (_hasPin.value && PinLogic.shouldRelock(backgroundSince, clock())) _locked.value = true
+        if (_hasPin.value && PinLogic.shouldRelock(backgroundSince, clock(), _lockAfterMs.value, returnExpectedAt)) {
+            _locked.value = true
+        }
         backgroundSince = null
+        returnExpectedAt = null
     }
 }

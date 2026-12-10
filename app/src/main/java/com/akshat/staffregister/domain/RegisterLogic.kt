@@ -96,6 +96,23 @@ object PartyListLogic {
         }
     }
 
+    /** What the Customers and suppliers screen shows (Phase S3): everyone in use, one type, or the archived. */
+    enum class Show { ALL, CUSTOMERS, SUPPLIERS, ARCHIVED }
+
+    /** Both books together, by name. Archived parties appear only under [Show.ARCHIVED]. */
+    fun manage(rows: List<PartySummary>, query: String, show: Show): List<PartySummary> = when (show) {
+        Show.ARCHIVED -> apply(rows.filter { it.isArchived }, query, PartyFilter.ALL, PartySort.NAME)
+        else -> apply(
+            rows.filter { !it.isArchived }, query,
+            when (show) {
+                Show.CUSTOMERS -> PartyFilter.CUSTOMERS
+                Show.SUPPLIERS -> PartyFilter.SUPPLIERS
+                else -> PartyFilter.ALL
+            },
+            PartySort.NAME
+        )
+    }
+
     private fun matches(row: PartySummary, q: String, digits: String): Boolean =
         row.name.contains(q, ignoreCase = true) ||
             (row.note?.contains(q, ignoreCase = true) == true) ||

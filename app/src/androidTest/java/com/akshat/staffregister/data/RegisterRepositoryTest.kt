@@ -120,9 +120,9 @@ class RegisterRepositoryTest {
 
         val deleted = repo.deleteEntry(entryId).single()
         assertEquals(0L, balanceOf(id))
-        repo.restoreEntry(deleted)
+        repo.restoreEntries(listOf(deleted))
         assertEquals(r(1_000), balanceOf(id))
-        repo.restoreEntry(deleted) // a second undo does nothing
+        repo.restoreEntries(listOf(deleted)) // a second undo does nothing
         assertEquals(1, repo.observeEntries(id).first().size)
 
         val actions = db.backupDao().audit().filter { it.entityType == "register_entry" }.map { it.action }

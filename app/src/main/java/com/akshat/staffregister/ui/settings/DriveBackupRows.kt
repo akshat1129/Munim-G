@@ -41,6 +41,7 @@ import com.akshat.staffregister.sync.await
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.launch
+import com.akshat.staffregister.ui.security.expectReturn
 
 /** What Settings says about the Drive backup, in plain words (scope 12.1). */
 fun driveStatusText(state: DriveState, lastSuccessAt: Long, error: String?): String {
@@ -91,6 +92,7 @@ fun DriveBackupRows(busy: Boolean, onBusy: (Boolean) -> Unit, onMessage: (String
                 val res = Identity.getAuthorizationClient(context).authorize(DriveAuth.request()).await()
                 val pending = res.pendingIntent
                 if (res.hasResolution() && pending != null) {
+                    context.expectReturn()
                     signIn.launch(IntentSenderRequest.Builder(pending.intentSender).build())
                 } else {
                     turnedOn()

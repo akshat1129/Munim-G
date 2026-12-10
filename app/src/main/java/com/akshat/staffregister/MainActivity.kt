@@ -30,6 +30,10 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.fragment.app.FragmentActivity
+import com.akshat.staffregister.ui.security.AppLock
+import android.os.Build
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 /** A FragmentActivity (a ComponentActivity underneath) because the fingerprint/face prompt needs one (Phase S2). */
 class MainActivity : FragmentActivity() {
@@ -67,6 +71,10 @@ class MainActivity : FragmentActivity() {
             ThemeMode.DARK -> true
         }
         window.setBackgroundDrawable(ColorDrawable(windowColor(startDark)))
+        // With the app lock on, the recent-apps screen shows no picture of the books (Android 13+).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            lifecycleScope.launch { container.pinLock.hasPin.collect { setRecentsScreenshotEnabled(!it) } }
+        }
         setContent {
             val mode by themeSettings.mode.collectAsStateWithLifecycle()
             val dark = when (mode) {
@@ -89,9 +97,12 @@ class MainActivity : FragmentActivity() {
             }
             StaffTheme(darkTheme = dark) {
                 var splashDone by rememberSaveable { mutableStateOf(!showSplash) }
+                val locked by container.pinLock.locked.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     // The app loads underneath while the entrance plays.
-                    StaffNavHost(showPermissionPrompt = splashDone)
+                    StaffNavHost(showPermissionPrompt = splashDone && !locked)
+                    // The app lock (Phase S3) covers everything once the entrance is over.
+                    if (splashDone) AppLock()
                     if (!splashDone) {
                         EntranceSplash(
                             dark = dark,
@@ -105,7 +116,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    // The PIN lock (scope 12.2) closes again after a minute in the background.
+    // The app lock (scope 12.2, Phase S3) closes again after the chosen time away.
     override fun onStart() {
         super.onStart()
         (application as StaffApp).container.pinLock.onForeground()
@@ -115,7 +126,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        (application as StaffApp).container.pinLock.onBackground()
+        // A screen rebuilt for dark mode or font size is not "away".
+        if (!isChangingConfigurations) (application as StaffApp).container.pinLock.onBackground()
     }
 
     override fun onNewIntent(intent: Intent) {

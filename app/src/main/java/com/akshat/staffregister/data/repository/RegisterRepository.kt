@@ -461,9 +461,6 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         all
     }
 
-    /** Undo of a delete. */
-    suspend fun restoreEntry(entry: RegisterEntryEntity) = restoreEntries(listOf(entry))
-
     /**
      * Undo of a delete: puts the exact entries back. Nothing is restored if any of them exists
      * already or any party is gone, so a set-off never comes back as half a pair.

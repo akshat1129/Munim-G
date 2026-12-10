@@ -8,7 +8,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Phase S1: the optional PIN for Register and Billing (scope 12.2). Phase S2: growing pauses, fingerprint/face. */
+/**
+ * Phase S1: the optional PIN (scope 12.2). Phase S2: growing pauses, fingerprint/face.
+ * Phase S3: a lock for the whole app, with a chosen time before it locks again.
+ */
 class PinLockTest {
     private class MemoryStore : PinStore {
         override var salt: ByteArray? = null
@@ -16,6 +19,7 @@ class PinLockTest {
         override var wrongInARow: Int = 0
         override var lastWrongAt: Long = 0L
         override var biometricOn: Boolean = false
+        override var lockAfterMs: Long = PinLogic.DEFAULT_LOCK_AFTER_MS
     }
 
     private var now = 1_000_000L
@@ -61,13 +65,53 @@ class PinLockTest {
         assertFalse(next.locked.value)
     }
 
-    @Test fun relocksAfterAMinuteInTheBackgroundOnly() {
+    @Test fun locksAgainImmediatelyByDefault() {
         val l = lock()
         l.setPin("2580")
-        l.onBackground(); now += 59_000; l.onForeground()
         assertFalse(l.locked.value)
-        l.onBackground(); now += 60_000; l.onForeground()
+        l.onBackground(); now += 1_000; l.onForeground()
         assertTrue(l.locked.value)
+    }
+
+    @Test fun locksAgainOnlyAfterTheChosenTime() {
+        val l = lock()
+        l.setPin("2580")
+        l.setLockAfter(5 * 60_000L)
+        l.onBackground(); now += 5 * 60_000L - 1; l.onForeground()
+        assertFalse(l.locked.value)
+        l.onBackground(); now += 5 * 60_000L; l.onForeground()
+        assertTrue(l.locked.value)
+        // The choice is kept for the next visit.
+        assertEquals(5 * 60_000L, lock().lockAfterMs.value)
+    }
+
+    @Test fun comingBackFromAShareTheAppOpenedDoesNotLock() {
+        val l = lock()
+        l.setPin("2580")
+        l.expectReturn(); l.onBackground(); now += 3 * 60_000L; l.onForeground()
+        assertFalse(l.locked.value)
+        // Used once: the next time away locks as usual.
+        l.onBackground(); now += 1_000; l.onForeground()
+        assertTrue(l.locked.value)
+    }
+
+    @Test fun theShareGraceEndsAfterTenMinutes() {
+        val l = lock()
+        l.setPin("2580")
+        l.expectReturn(); l.onBackground(); now += PinLogic.RETURN_GRACE_MS; l.onForeground()
+        assertTrue(l.locked.value)
+    }
+
+    @Test fun aClockSetBackCountsAsAway() {
+        assertTrue(PinLogic.shouldRelock(backgroundSince = 100_000, now = 50_000, lockAfterMs = 15 * 60_000L))
+        assertFalse(PinLogic.shouldRelock(backgroundSince = null, now = 50_000, lockAfterMs = 0))
+    }
+
+    @Test fun lockAfterChoicesReadPlainly() {
+        assertEquals(
+            listOf("Immediately", "After 1 minute", "After 5 minutes", "After 15 minutes"),
+            PinLogic.LOCK_AFTER_CHOICES_MS.map { PinLogic.lockAfterLabel(it) }
+        )
     }
 
     @Test fun fiveWrongTriesMeanAShortPause() {

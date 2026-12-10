@@ -42,8 +42,8 @@ backups (local and on Drive) unrecognised, so they stay as they are.
 | `print` | Drawing a bill as a picture, saving it in the gallery, and sending it to a Bluetooth receipt printer. |
 | `data/backup` | Backup snapshot, JSON codec, validator, restore, and the Drive backup manager. |
 | `sync` | Google sign-in, Drive REST calls and the background backup worker. |
-| `security` | The optional PIN lock: salted hash, pauses that grow after 5 wrong tries (30 s, 1 min, 5 min, then 15 min) and are saved so a restart does not reset them, relock after time away, and optional fingerprint or face unlock (`ui/security/Biometrics.kt`, `BIOMETRIC_WEAK`). |
-| `notifications` | Attendance and backup reminders, and rescheduling them after a reboot. |
+| `security` | The optional app lock: one PIN for the whole app, kept as a salted hash; pauses that grow after 5 wrong tries (30 s, 1 min, 5 min, then 15 min) and are saved so a restart does not reset them; locking again after the owner's chosen time away (immediately by default, or 1, 5 or 15 minutes), but not when the app itself opened the share sheet, the file picker or Google sign-in; and optional fingerprint or face unlock (`ui/security/Biometrics.kt`, `BIOMETRIC_WEAK`). The lock screen (`AppLock`) is a full-screen window over everything, so the app underneath keeps any half-typed form. |
+| `notifications` | Attendance reminders (times set by the owner), the weekly backup reminder (fixed at 8:30 PM, only when there has been no backup for 7 days), and rescheduling them after a reboot. |
 | `ui/...` | One package per area: `attendance`, `ledger`, `register`, `billing`, `settings`, `security`, `splash`; plus `common` (shared components), `navigation` and `theme`. |
 
 The app is wired by hand in `AppContainer` (no dependency injection framework), created once in

@@ -172,6 +172,13 @@ object BillMath {
      * Can [payment] settle a bill of [totalPaise] for [customer]? Null when it can. Credit and Part
      * paid need a saved customer; a part payment must be above zero and below the total.
      */
+    /**
+     * The change to hand back when the customer pays [givenPaise] in cash for a bill of [totalPaise]
+     * (Phase S3, on screen only; nothing is saved). Negative when the cash given is short; null when
+     * nothing has been typed.
+     */
+    fun cashChange(totalPaise: Long, givenPaise: Long?): Long? = givenPaise?.let { it - totalPaise }
+
     fun paymentError(customer: BillCustomer, payment: BillPayment, totalPaise: Long): PaymentError? = when (payment) {
         is BillPayment.Full -> null
         BillPayment.Credit -> if (customer is BillCustomer.Party) null else PaymentError.NEEDS_SAVED_CUSTOMER

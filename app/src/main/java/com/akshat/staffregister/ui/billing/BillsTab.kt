@@ -12,8 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.unit.sp
 import com.akshat.staffregister.ui.common.LedgerRule
 import com.akshat.staffregister.ui.common.SectionHeading
@@ -27,13 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +47,7 @@ import com.akshat.staffregister.domain.BillLabels
 import com.akshat.staffregister.domain.model.BillStatus
 import com.akshat.staffregister.ui.common.DateBar
 import com.akshat.staffregister.ui.common.WorkDatePickerDialog
+import com.akshat.staffregister.ui.common.SearchField
 
 /** "4:32 PM" from a bill's time. */
 fun billTime(millis: Long): String = Dates.timeOfDay(millis)
@@ -67,25 +61,7 @@ fun BillsTab(vm: BillsViewModel, onOpenBill: (String) -> Unit) {
     val dayTurn = remember { PageTurn() }
 
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = vm::setQuery,
-            placeholder = { Text("Search customer or bill number", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { vm.setQuery("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = cs.surfaceContainer,
-                focusedContainerColor = cs.surfaceContainer,
-                unfocusedBorderColor = cs.outlineVariant
-            ),
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
-        )
+        SearchField(state.query, vm::setQuery, "Search customer or bill number", bottomGap = 4.dp)
         if (!state.isSearching) {
             DateBar(
                 date = state.date,

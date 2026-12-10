@@ -14,13 +14,12 @@ data class ReminderConfig(
     val enabled: Boolean,        // attendance reminders (first and second half)
     val firstMinutes: Int,
     val secondMinutes: Int,
-    val backupEnabled: Boolean,  // weekly "back up your records" reminder
-    val backupMinutes: Int
+    val backupEnabled: Boolean   // weekly "back up your records" reminder, always at BACKUP_MINUTES
 ) {
     fun minutesFor(kind: ReminderKind): Int = when (kind) {
         ReminderKind.FIRST -> firstMinutes
         ReminderKind.SECOND -> secondMinutes
-        ReminderKind.BACKUP -> backupMinutes
+        ReminderKind.BACKUP -> BACKUP_MINUTES
     }
 
     fun isEnabled(kind: ReminderKind): Boolean = if (kind == ReminderKind.BACKUP) backupEnabled else enabled
@@ -28,13 +27,16 @@ data class ReminderConfig(
     companion object {
         const val DEFAULT_FIRST = 17 * 60        // 5:00 PM
         const val DEFAULT_SECOND = 21 * 60 + 30  // 9:30 PM
-        const val DEFAULT_BACKUP = 20 * 60       // 8:00 PM
+        /** The backup reminder's fixed time, 8:30 PM (Phase S3: the owner no longer picks it). */
+        const val BACKUP_MINUTES = 20 * 60 + 30
     }
 }
 
 /** Reminder times and "already reminded" state, persisted so reboots don't repeat reminders. */
 class ReminderSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        // The backup reminder time chosen before Phase S3 is no longer used.
+        .also { p -> if (p.contains("backup_minutes")) p.edit().remove("backup_minutes").commit() }
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ReminderConfig> = _state.asStateFlow()
 
@@ -42,8 +44,7 @@ class ReminderSettings(context: Context) {
         enabled = prefs.getBoolean("enabled", true),
         firstMinutes = prefs.getInt("first_minutes", ReminderConfig.DEFAULT_FIRST),
         secondMinutes = prefs.getInt("second_minutes", ReminderConfig.DEFAULT_SECOND),
-        backupEnabled = prefs.getBoolean("backup_enabled", true),
-        backupMinutes = prefs.getInt("backup_minutes", ReminderConfig.DEFAULT_BACKUP)
+        backupEnabled = prefs.getBoolean("backup_enabled", true)
     )
 
     fun setEnabled(enabled: Boolean) {
@@ -56,11 +57,12 @@ class ReminderSettings(context: Context) {
         _state.value = read()
     }
 
+    /** Sets an attendance reminder's time. The backup reminder's time is fixed. */
     fun setTime(kind: ReminderKind, minutesOfDay: Int) {
         val key = when (kind) {
             ReminderKind.FIRST -> "first_minutes"
             ReminderKind.SECOND -> "second_minutes"
-            ReminderKind.BACKUP -> "backup_minutes"
+            ReminderKind.BACKUP -> return
         }
         prefs.edit().putInt(key, minutesOfDay).commit()
         _state.value = read()

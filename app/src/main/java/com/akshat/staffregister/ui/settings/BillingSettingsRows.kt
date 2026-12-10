@@ -55,6 +55,7 @@ import com.akshat.staffregister.domain.ShopDetails
 import com.akshat.staffregister.print.PairedPrinters
 import com.akshat.staffregister.ui.common.rememberContainer
 import kotlinx.coroutines.launch
+import com.akshat.staffregister.ui.security.expectReturn
 
 /** "Shop details" (scope 4.2): name, address, phone and footer, printed on every bill. */
 @Composable
@@ -342,11 +343,13 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 private fun openBluetoothSettings(context: Context) {
+    context.expectReturn()
     runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 private fun openAppSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.expectReturn()
     runCatching { context.startActivity(intent) }
 }

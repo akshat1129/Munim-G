@@ -304,4 +304,12 @@ class BillLogicTest {
         assertEquals(listOf("TOTAL     ₹1,250", "Paid: Cash ₹1,000", "On credit: ₹250"), text.takeLast(3))
         text.forEach { assertTrue(it, it.length <= BillLayout.WIDTH_58MM) }
     }
+
+    @Test fun cashGivenShowsTheChangeToReturn() {
+        // Phase S3: on screen only. ₹1,250 bill.
+        assertEquals(75_000L, BillMath.cashChange(125_000, 200_000)) // ₹2,000 given → ₹750 back
+        assertEquals(0L, BillMath.cashChange(125_000, 125_000))
+        assertEquals(-25_000L, BillMath.cashChange(125_000, 100_000)) // ₹250 short
+        assertNull(BillMath.cashChange(125_000, null))
+    }
 }

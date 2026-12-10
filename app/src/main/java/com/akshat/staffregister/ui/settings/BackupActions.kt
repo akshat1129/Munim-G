@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.akshat.staffregister.ui.security.expectReturn
 
 /**
  * Creates a backup file and opens the share sheet (Drive, WhatsApp, email...). It counts as a
@@ -38,6 +39,7 @@ private fun shareFile(context: Context, file: File, madeAt: Long) {
     val picked = Intent(context, BackupSharedReceiver::class.java).putExtra(BackupSharedReceiver.EXTRA_MADE_AT, madeAt)
     val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
     val callback = PendingIntent.getBroadcast(context, 0, picked, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+    context.expectReturn() // the app lock lets the owner come back from the share (Phase S3)
     context.startActivity(
         Intent.createChooser(send, "Save or send backup", callback.intentSender).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )

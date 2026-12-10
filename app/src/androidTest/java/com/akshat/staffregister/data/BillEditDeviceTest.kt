@@ -87,7 +87,7 @@ class BillEditDeviceTest {
         val edited = audit.single { it.entityType == "bill" && it.action == "EDITED" }
         assertTrue(edited.beforeValue!!.contains("total ₹1,250"))
         assertTrue(edited.afterValue!!.contains("total ₹1,100"))
-        assertTrue(edited.afterValue!!.contains("Rice 25 kg bag"))
+        assertTrue(edited.afterValue.contains("Rice 25 kg bag"))
         assertEquals(1, audit.count { it.entityType == "register_entry" && it.action == "EDITED" })
     }
 

@@ -1,8 +1,6 @@
 package com.akshat.staffregister.ui.security
 
 import com.akshat.staffregister.ui.common.LedgerAlertDialog
-import androidx.compose.ui.graphics.Color
-import com.akshat.staffregister.ui.common.lateralBody
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,10 +30,8 @@ import androidx.compose.material3.Icon
 import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ListItem
 import com.akshat.staffregister.ui.common.TextButton
 import androidx.compose.runtime.Composable
@@ -60,28 +57,48 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.systemBarsPadding
+import com.akshat.staffregister.StaffApp
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.clickable
 
 /**
- * Shows [content] only when the PIN lock is open (scope 12.2). While locked it shows the PIN pad
- * instead, keeping the bottom bar, so Attendance is always one tap away.
+ * The app lock (scope 12.2; the whole app since Phase S3). While locked, the lock screen covers the
+ * whole app in a window of its own, above any pop-up that was open. The app underneath keeps its
+ * state, so a half-typed form is still there after unlocking. Back leaves the app.
  */
 @Composable
-fun PinGate(what: String, bottomBar: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+fun AppLock() {
     val lock = rememberContainer().pinLock
     val locked by lock.locked.collectAsStateWithLifecycle()
-    if (!locked) {
-        content()
-    } else {
-        // As a lateral (Register, Billing) the lock screen slides like any other.
-        Scaffold(
-            bottomBar = { bottomBar?.invoke() },
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize().lateralBody()) { PinPad(lock, what) }
+    if (!locked) return
+    val context = LocalContext.current
+    // Covers the app at once, before the lock's own window appears.
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    Dialog(
+        onDismissRequest = { context.findActivity()?.moveTaskToBack(true) },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().systemBarsPadding()) { PinPad(lock) }
         }
     }
 }
+
+/**
+ * The app is about to open another app for the owner (share sheet, file picker, Google sign-in,
+ * the phone's settings): coming back from it soon does not lock (Phase S3).
+ */
+fun Context.expectReturn() = (applicationContext as StaffApp).container.pinLock.expectReturn()
 
 /** Checks a PIN off the main thread (the hash is slow on purpose), counting it towards the pause. */
 private suspend fun PinLock.confirmOffMain(pin: String, open: Boolean): Boolean =
@@ -91,17 +108,17 @@ private suspend fun PinLock.confirmOffMain(pin: String, open: Boolean): Boolean 
 private fun PinLock.wrongText(wrong: String): String = waitMs().let { if (it > 0) PinLogic.waitText(it) else wrong }
 
 /** Opens the phone's fingerprint or face prompt to unlock, when it is turned on and the phone is ready. */
-private fun askBiometric(context: Context, lock: PinLock, what: String, onMessage: (String?) -> Unit = {}) {
+private fun askBiometric(context: Context, lock: PinLock, onMessage: (String?) -> Unit = {}) {
     if (!lock.biometricOn.value || Biometrics.availability(context) != Biometrics.Availability.READY) return
     Biometrics.prompt(
-        context, title = "Unlock $what", subtitle = "Use your fingerprint or face",
+        context, title = "Unlock Munim G", subtitle = "Use your fingerprint or face",
         onSuccess = { lock.unlockWithBiometric() },
         onFailure = onMessage
     )
 }
 
 @Composable
-private fun PinPad(lock: PinLock, what: String) {
+private fun PinPad(lock: PinLock) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var typed by remember { mutableStateOf("") }
@@ -124,7 +141,7 @@ private fun PinPad(lock: PinLock, what: String) {
 
     // With fingerprint or face unlock on, the phone's prompt opens by itself; the PIN pad stays behind it.
     LaunchedEffect(Unit) {
-        if (biometricReady) askBiometric(context, lock, what) { message = it }
+        if (biometricReady) askBiometric(context, lock) { message = it }
     }
 
     // Forgot the PIN: the phone's own screen lock (pattern, PIN or fingerprint) proves it is the owner.
@@ -161,7 +178,7 @@ private fun PinPad(lock: PinLock, what: String) {
     ) {
         Icon(Icons.Default.Lock, contentDescription = null, tint = cs.primary, modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(12.dp))
-        Text("$what is locked", style = MaterialTheme.typography.headlineSmall)
+        Text("Munim G is locked", style = MaterialTheme.typography.headlineSmall)
         Text("Enter the 4-digit PIN", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -193,7 +210,7 @@ private fun PinPad(lock: PinLock, what: String) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
                     if (biometricReady) {
-                        IconButton(onClick = { askBiometric(context, lock, what) { message = it } }) {
+                        IconButton(onClick = { askBiometric(context, lock) { message = it } }) {
                             Icon(Icons.Default.Fingerprint, contentDescription = "Unlock with fingerprint or face", tint = cs.primary)
                         }
                     }
@@ -315,7 +332,7 @@ fun SetPinDialog(
                 scope.launch {
                     val currentOk = lock == null || lock.confirmOffMain(old, open = false)
                     if (!currentOk) {
-                        error = lock!!.wrongText("The current PIN is not right")
+                        error = lock.wrongText("The current PIN is not right")
                     } else {
                         withContext(Dispatchers.Default) { pinLock.setPin(first) }
                         onSaved()
@@ -369,93 +386,24 @@ private fun ConfirmPinDialog(
 }
 
 /**
- * Opens the lock from a pop-up (Phase S2): the locked parts of Settings and the employee
- * "Back up now". The PIN, or fingerprint or face when turned on; [onUnlocked] runs once it is open.
+ * Settings → Security: set, change or remove the app lock's PIN (scope 12.2), when it locks again
+ * (Phase S3), and fingerprint or face unlock (Phase S2).
  */
-@Composable
-fun UnlockDialog(what: String, onDismiss: () -> Unit, onUnlocked: () -> Unit) {
-    val lock = rememberContainer().pinLock
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val locked by lock.locked.collectAsStateWithLifecycle()
-    val biometricOn by lock.biometricOn.collectAsStateWithLifecycle()
-    val biometricReady = biometricOn && rememberBiometricAvailability() == Biometrics.Availability.READY
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-
-    // Opened by fingerprint or face (or anywhere else meanwhile): carry on.
-    LaunchedEffect(locked) { if (!locked) onUnlocked() }
-    LaunchedEffect(Unit) { if (biometricReady) askBiometric(context, lock, what) { error = it } }
-
-    LedgerAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Unlock $what") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Enter the PIN for Register and Billing.", style = MaterialTheme.typography.bodyMedium)
-                PinField(pin, { pin = it; error = null }, "PIN", isError = error != null)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (biometricReady) {
-                    TextButton(onClick = { askBiometric(context, lock, what) { error = it } }) {
-                        Icon(Icons.Default.Fingerprint, contentDescription = null)
-                        Text("  Use fingerprint or face")
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (busy) return@TextButton
-                busy = true
-                scope.launch {
-                    if (!lock.confirmOffMain(pin, open = true)) error = lock.wrongText("The PIN is not right")
-                    pin = ""
-                    busy = false
-                }
-            }) { Text("Unlock") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-/**
- * A Settings section that a set PIN protects (Phase S2): shown as usual while the lock is open (or no
- * PIN is set); otherwise one "Locked" row that opens [UnlockDialog].
- */
-@Composable
-fun ColumnScope.LockedPart(what: String, content: @Composable ColumnScope.() -> Unit) {
-    val lock = rememberContainer().pinLock
-    val locked by lock.locked.collectAsStateWithLifecycle()
-    var asking by remember { mutableStateOf(false) }
-    if (!locked) {
-        content()
-    } else {
-        ListItem(
-            leadingContent = { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            headlineContent = { Text("Locked") },
-            supportingContent = { Text("Enter the PIN to see or change $what.") },
-            trailingContent = { TextButton(onClick = { asking = true }) { Text("Unlock") } }
-        )
-        if (asking) UnlockDialog(what = "Settings", onDismiss = { asking = false }, onUnlocked = { asking = false })
-    }
-}
-
-/** Settings → Security: set, change or remove the PIN (scope 12.2), and fingerprint or face unlock (Phase S2). */
 @Composable
 fun SecuritySettingsRows() {
     val lock = rememberContainer().pinLock
     val context = LocalContext.current
     val hasPin by lock.hasPin.collectAsStateWithLifecycle()
     val biometricOn by lock.biometricOn.collectAsStateWithLifecycle()
-    var dialog by remember { mutableStateOf<String?>(null) } // "set", "change", "remove", "biometric"
+    val lockAfter by lock.lockAfterMs.collectAsStateWithLifecycle()
+    var dialog by remember { mutableStateOf<String?>(null) } // "set", "change", "remove", "biometric", "after"
     var biometricMessage by remember { mutableStateOf<String?>(null) }
     ListItem(
-        headlineContent = { Text("PIN for Register and Billing") },
+        headlineContent = { Text("App lock (PIN)") },
         supportingContent = {
             Text(
-                if (hasPin) "On. Asked once per visit, and again after a minute away. Attendance stays open; Backup, Shop details, Printer and Bill images ask for it."
-                else "Off. Register and Billing open without a PIN."
+                if (hasPin) "On. The whole app asks for the PIN when it opens, and when it comes back after the time below."
+                else "Off. The app opens without a PIN."
             )
         },
         trailingContent = {
@@ -467,6 +415,16 @@ fun SecuritySettingsRows() {
             TextButton(onClick = { dialog = "change" }) { Text("Change PIN") }
             TextButton(onClick = { dialog = "remove" }) { Text("Remove PIN", color = MaterialTheme.colorScheme.error) }
         }
+        ListItem(
+            modifier = Modifier.fillMaxWidth().clickable { dialog = "after" },
+            headlineContent = { Text("Lock again") },
+            supportingContent = {
+                Text(
+                    if (lockAfter <= 0) "Immediately, as soon as the app leaves the screen"
+                    else PinLogic.lockAfterLabel(lockAfter) + " away from the app"
+                )
+            }
+        )
         val availability = rememberBiometricAvailability()
         ListItem(
             headlineContent = { Text("Unlock with fingerprint or face") },
@@ -496,7 +454,7 @@ fun SecuritySettingsRows() {
     when (dialog) {
         "set" -> SetPinDialog(
             title = "Set a PIN",
-            intro = "Register, Billing, and the shop details, printer and backups in Settings will ask for it. If it is forgotten, it can be reset with the phone's own screen lock.",
+            intro = "The whole app will ask for it. If it is forgotten, it can be reset with the phone's own screen lock.",
             onDismiss = { dialog = null },
             onSaved = { dialog = null }
         )
@@ -510,10 +468,32 @@ fun SecuritySettingsRows() {
         "remove" -> ConfirmPinDialog(
             lock = lock,
             title = "Remove the PIN?",
-            intro = "Register and Billing will open without a PIN. Fingerprint or face unlock is turned off too.",
+            intro = "The app will open without a PIN. Fingerprint or face unlock is turned off too.",
             confirmLabel = "Remove",
             onDismiss = { dialog = null },
             onRight = { lock.removePin(); dialog = null }
+        )
+        "after" -> LedgerAlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("Lock again") },
+            text = {
+                Column {
+                    Text("After the app leaves the screen (home button, another app, screen off):", style = MaterialTheme.typography.bodyMedium)
+                    PinLogic.LOCK_AFTER_CHOICES_MS.forEach { ms ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(selected = lockAfter == ms, role = Role.RadioButton) { lock.setLockAfter(ms); dialog = null }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = lockAfter == ms, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(PinLogic.lockAfterLabel(ms), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text("Close") } }
         )
         "biometric" -> ConfirmPinDialog(
             lock = lock,

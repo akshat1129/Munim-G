@@ -91,6 +91,16 @@ class RegisterLogicTest {
 
     // ----- list search / filter / sort -----
 
+    @Test fun customersAndSuppliersScreenKeepsArchivedApart() {
+        // Phase S3: both books together by name; the archived only under their own filter.
+        val withArchived = rows + summary("p4", "Arora Traders", PartyType.SUPPLIER, RegisterBook.LOCAL, 0).copy(isArchived = true)
+        assertEquals(listOf("p2", "p3", "p1"), PartyListLogic.manage(withArchived, "", PartyListLogic.Show.ALL).map { it.id })
+        assertEquals(listOf("p2"), PartyListLogic.manage(withArchived, "", PartyListLogic.Show.SUPPLIERS).map { it.id })
+        assertEquals(listOf("p3", "p1"), PartyListLogic.manage(withArchived, "", PartyListLogic.Show.CUSTOMERS).map { it.id })
+        assertEquals(listOf("p4"), PartyListLogic.manage(withArchived, "", PartyListLogic.Show.ARCHIVED).map { it.id })
+        assertTrue(PartyListLogic.manage(withArchived, "sharma", PartyListLogic.Show.ARCHIVED).isEmpty())
+    }
+
     @Test fun sortsByNameIgnoringCase() {
         assertEquals(listOf("Gupta Oils", "ravi", "Sharma Stores"), PartyListLogic.apply(rows, "", PartyFilter.ALL, PartySort.NAME).map { it.name })
     }

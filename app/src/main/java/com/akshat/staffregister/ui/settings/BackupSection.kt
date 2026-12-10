@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 import com.akshat.staffregister.data.backup.RestoreRunner
 import com.akshat.staffregister.domain.BackupReminderLogic
 import kotlinx.coroutines.CancellationException
+import com.akshat.staffregister.ui.security.expectReturn
 
 private const val STALE_AFTER_DAYS = 7L
 
@@ -107,7 +108,7 @@ fun BackupSection() {
             supportingContent = { Text("Creates a backup file you can save to Google Drive, send on WhatsApp or email. It counts once you pick where it goes.") }
         )
         ListItem(
-            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { picker.launch(arrayOf("*/*")) },
+            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { context.expectReturn(); picker.launch(arrayOf("*/*")) },
             headlineContent = { Text("Restore from backup file") },
             supportingContent = { Text("Replaces the data on this phone with a saved backup") }
         )

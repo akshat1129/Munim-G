@@ -449,28 +449,11 @@ fun PartyAccountScreen(
     }
 
     if (showArchive && party != null) {
-        val balance = state.balancePaise
-        LedgerAlertDialog(
-            onDismissRequest = { showArchive = false },
-            title = { Text("Archive ${party.name}?") },
-            text = {
-                Column {
-                    if (balance != 0L) {
-                        Text(balanceSentence(party.name, party.type, balance) + ".", color = cs.error, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Text(
-                        "They will be hidden from the ${party.book.label()} and its totals. Their history is kept, " +
-                            "and you can unarchive them from \"Archived parties\" at the bottom of the list."
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.setArchived(true); showArchive = false; onBack() }) {
-                    Text(if (balance != 0L) "Archive anyway" else "Archive")
-                }
-            },
-            dismissButton = { TextButton(onClick = { showArchive = false }) { Text("Cancel") } }
+        ArchivePartyDialog(
+            party.name, party.type, party.book, state.balancePaise,
+            whereToUndo = "from \"Archived parties\" at the bottom of the list, or from Customers and suppliers",
+            onDismiss = { showArchive = false },
+            onArchive = { vm.setArchived(true); showArchive = false; onBack() }
         )
     }
 

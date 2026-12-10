@@ -22,8 +22,8 @@ The app has three parts, called *laterals*, each a tab in the bottom bar:
 | Lateral | What it does |
 |---|---|
 | **Attendance** | Daily attendance for staff in two halves of the day, daily wage rates that can change over time, and a running wage ledger per person (wages earned, payments and advances). |
-| **Register** | The day's page of larger transactions, and two account books of customers and suppliers. Balances are always derived from entries; bulk payments clear the oldest bills first, with the same marks the paper register uses. The books' totals can be masked with one tap while customers are at the counter. |
-| **Billing** | A price list of items (loose items by weight or volume, packed items by count), with categories and search; a quick cart that takes a weight or a rupee amount, discounts and round-off; numbered bills paid by cash or UPI, or given fully or partly on credit to a saved customer (the unpaid part goes straight into that customer's register account, and cancelling the bill takes it out again); a bill from the last 7 days can be edited in place, keeping its number and marked as edited, with its register entries following; a day-by-day bill history; each bill printed on a Bluetooth receipt printer, saved as a picture in the phone's gallery, and shareable. |
+| **Register** | The day's page of larger transactions, and two account books of customers and suppliers. Balances are always derived from entries; bulk payments clear the oldest bills first, with the same marks the paper register uses. The books' totals can be masked with one tap while customers are at the counter. One screen lists every customer and supplier of both books, archived ones included, to edit or archive. |
+| **Billing** | A price list of items (loose items by weight or volume, packed items by count), with categories and search; a quick cart that takes a weight or a rupee amount, discounts and round-off; numbered bills paid by cash or UPI, or given fully or partly on credit to a saved customer (the unpaid part goes straight into that customer's register account, and cancelling the bill takes it out again); a bill from the last 7 days can be edited in place, keeping its number and marked as edited, with its register entries following; for a cash bill, the cash handed over can be typed in to see the change to return; a day-by-day bill history; each bill printed on a Bluetooth receipt printer, saved as a picture in the phone's gallery, and shareable. |
 
 ## Screenshots
 
@@ -110,11 +110,14 @@ before sign-in works; everything else runs without it.
 The app is built in small phases, each with its own tests:
 
 - **Done:** Attendance and staff wage ledger; Register (the Daily Panna, account books, settlements);
-  optional PIN lock and Drive backup; the Billing price list; bills paid by cash, UPI or on
+  optional app lock (PIN) and Drive backup; the Billing price list; bills paid by cash, UPI or on
   credit, with credit bills linked to the Register; receipt printing and bill images; editing a
   recent bill; masking the register totals; a visual refresh of the whole app in the style of a
   traditional red cloth-bound account book (*bahi khata*), with a new startup animation; a
   hardening pass: PIN pauses that grow with each wrong try and survive a restart, fingerprint or
-  face unlock, the PIN also guarding the shop details, printer and backup settings, a backup
+  face unlock, a backup
   counted only once it is actually saved or sent, restores that finish even if the owner leaves
-  Settings, and screens that move on to the new day at midnight.
+  Settings, and screens that move on to the new day at midnight; the PIN turned into a lock for
+  the whole app, locking again immediately or after 1, 5 or 15 minutes away; a list of all
+  customers and suppliers; the change to return on cash bills; the weekly backup reminder fixed
+  at 8:30 PM.

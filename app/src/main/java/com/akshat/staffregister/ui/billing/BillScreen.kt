@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import com.akshat.staffregister.ui.security.expectReturn
 
 data class BillUiState(
     val isLoading: Boolean = true,
@@ -301,5 +302,6 @@ internal fun shareImage(context: android.content.Context, file: File, number: In
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_SUBJECT, "Bill #$number")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.expectReturn() // the app lock lets the owner come back from the share (Phase S3)
     runCatching { context.startActivity(Intent.createChooser(send, "Share bill #$number")) }
 }

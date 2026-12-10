@@ -69,11 +69,6 @@ object Biometrics {
         }.onFailure { onFailure(null) }
     }
 
-    private tailrec fun Context.findActivity(): FragmentActivity? = when (this) {
-        is FragmentActivity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }
 }
 
 /**
@@ -85,4 +80,11 @@ fun rememberBiometricAvailability(): Biometrics.Availability {
     val context = LocalContext.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     return remember(lifecycleState) { Biometrics.availability(context) }
+}
+
+/** The FragmentActivity behind a Compose context (the prompt needs one; the lock uses it to leave the app). */
+tailrec fun Context.findActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

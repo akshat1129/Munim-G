@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,7 +36,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -48,7 +45,6 @@ import com.akshat.staffregister.ui.common.FilterChip
 import androidx.compose.material3.Icon
 import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.akshat.staffregister.ui.common.TextButton
@@ -77,6 +73,7 @@ import com.akshat.staffregister.ui.common.SimpleFactory
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.akshat.staffregister.ui.common.rememberOriginTracker
 import kotlin.math.abs
+import com.akshat.staffregister.ui.common.SearchField
 
 /** The Register (main book) or Local page: search, filters, totals, the party list and Add party. */
 @Composable
@@ -140,25 +137,7 @@ fun PartyListPage(book: RegisterBook, onOpenParty: (String) -> Unit, onOpenArchi
                 }
             }
             item {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = vm::setQuery,
-                    placeholder = { Text("Search name, phone or note", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (state.query.isNotEmpty()) {
-                            IconButton(onClick = { vm.setQuery("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = cs.surfaceContainer,
-                        focusedContainerColor = cs.surfaceContainer,
-                        unfocusedBorderColor = cs.outlineVariant
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
-                )
+                SearchField(state.query, vm::setQuery, "Search name, phone or note")
             }
             item {
                 Row(
