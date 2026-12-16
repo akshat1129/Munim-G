@@ -84,6 +84,7 @@ import com.akshat.staffregister.ui.ledger.TransactionActionSheet
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.akshat.staffregister.ui.common.rememberRetained
+import androidx.compose.ui.text.style.TextDecoration
 
 private sealed interface EntryFormMode {
     data class Add(val type: RegisterEntryType, val origin: Offset?) : EntryFormMode
@@ -590,15 +591,17 @@ fun PartyAccountScreen(
 
 /**
  * One history line: what, when, the amount and the balance after it, with its clearing state
- * (scope 7.2). Bills cleared earlier are faded; the ✓ lines match the paper marks; an overdue Local
- * bill is highlighted.
+ * (scope 7.2). A fully paid bill has its kind and amount struck through, and one cleared earlier is
+ * also faded; the ✓ lines match the paper marks; an overdue Local bill is highlighted.
  */
 @Composable
 private fun EntryRow(row: PartyEntryRow, onClick: () -> Unit) {
     val e = row.entry
     val cs = MaterialTheme.colorScheme
     val bill = row.bill
-    val faded = bill != null && bill.state == BillState.CLEARED && !bill.marked
+    val paid = bill?.state == BillState.CLEARED
+    val strike = if (paid) TextDecoration.LineThrough else null
+    val faded = paid && !bill.marked
     val clearing = when {
         bill != null -> billClearingText(bill, row.clearedByType, row.overdueDays)
         else -> row.credit?.let { creditClearingText(it) }
@@ -609,13 +612,13 @@ private fun EntryRow(row: PartyEntryRow, onClick: () -> Unit) {
             .background(if (row.overdueDays != null) cs.errorContainer.copy(alpha = 0.45f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp)
-            .alpha(if (faded) 0.55f else 1f),
+            .alpha(if (faded) 0.8f else 1f),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (e.billId != null) BillMark()
-                Text(e.type.label() + if (e.settledToday) " · settled same day" else "", fontWeight = FontWeight.Medium)
+                Text(e.type.label() + if (e.settledToday) " · settled same day" else "", fontWeight = FontWeight.Medium, textDecoration = strike)
             }
             Text(
                 Dates.shortDisplay(e.entryDate) + (e.note?.let { " · $it" } ?: ""),
@@ -641,6 +644,7 @@ private fun EntryRow(row: PartyEntryRow, onClick: () -> Unit) {
             MoneyText(
                 (if (e.signedAmountPaise > 0) "+" else "") + formatInr(e.signedAmountPaise),
                 style = MaterialTheme.typography.titleMedium,
+                textDecoration = strike,
                 color = when {
                     e.settledToday -> cs.onSurfaceVariant
                     e.type == RegisterEntryType.PAYMENT_RECEIVED -> lc.moneyIn
