@@ -163,6 +163,28 @@ class DailyPageRepositoryTest {
         assertEquals(2, actions.count { it == "UNLINKED" })
     }
 
+    @Test fun aNewPartyWhoseLinkIsRefusedIsStillAddedAndTheReasonReported() = runBlocking {
+        val customer = party("Ramesh")
+        repo.addLinkedParty(customer)!!
+        var refused: String? = null
+        val late = repo.addParty(
+            PartyDraft("Ramesh", PartyType.SUPPLIER, RegisterBook.MAIN, null, null),
+            linkTo = customer, onLinkRefused = { refused = it }
+        )!!
+        assertEquals("Ramesh is already linked to someone else", refused)
+        assertNull(repo.observeParties().first().single { it.id == late }.linkedPartyId)
+
+        // A link that is made reports nothing.
+        refused = null
+        val kiran = party("Kiran")
+        val supplier = repo.addParty(
+            PartyDraft("Kiran", PartyType.SUPPLIER, RegisterBook.MAIN, null, null),
+            linkTo = kiran, onLinkRefused = { refused = it }
+        )!!
+        assertNull(refused)
+        assertEquals(kiran, repo.observeParties().first().single { it.id == supplier }.linkedPartyId)
+    }
+
     @Test fun theScopeSetOffExample() = runBlocking {
         val customer = party("Ramesh")
         val supplier = repo.addLinkedParty(customer)!!

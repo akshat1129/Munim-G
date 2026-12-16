@@ -84,8 +84,8 @@ private sealed interface DailyForm {
 }
 
 /**
- * The daily page (scope 6.1): a date bar, Money in / Money out for that day, the day's entries in
- * the order they were written, and a large Add entry button. Tapping an entry opens it for editing.
+ * The daily page (scope 6.1): a date bar, Money in / Money out for that day, the day's entries with
+ * the newest at the top, and a large Add entry button. Tapping an entry opens it for editing.
  * Opening balances, set-offs and discounts are changed from the party's account, so tapping one opens it.
  */
 @Composable
@@ -255,6 +255,9 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
             }
         )
     }
+
+    val notice by vm.notice.collectAsStateWithLifecycle()
+    notice?.let { NoticeDialog(it, onDismiss = vm::clearNotice) }
 
     confirmDelete?.let { e ->
         val name = state.rows.firstOrNull { it.entry.id == e.id }?.name ?: e.oneOffName ?: ""

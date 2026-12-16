@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -84,14 +85,14 @@ fun ItemFormDialog(
     onDelete: () -> Unit,
     onAddCategory: (name: String, onAdded: (String?) -> Unit) -> Unit
 ) {
-    var name by remember { mutableStateOf(editing?.name ?: "") }
-    var unit by remember { mutableStateOf(editing?.pricingUnit ?: PricingUnit.KG) }
-    var packLabel by remember { mutableStateOf(editing?.packLabel ?: "") }
-    var price by remember { mutableStateOf(editing?.pricePaise?.let(::paiseToInput) ?: "") }
-    var categoryId by remember { mutableStateOf(editing?.categoryId ?: initialCategoryId) }
+    var name by rememberSaveable { mutableStateOf(editing?.name ?: "") }
+    var unit by rememberSaveable { mutableStateOf(editing?.pricingUnit ?: PricingUnit.KG) }
+    var packLabel by rememberSaveable { mutableStateOf(editing?.packLabel ?: "") }
+    var price by rememberSaveable { mutableStateOf(editing?.pricePaise?.let(::paiseToInput) ?: "") }
+    var categoryId by rememberSaveable { mutableStateOf(editing?.categoryId ?: initialCategoryId) }
     var error by remember { mutableStateOf<ItemDraftError?>(null) }
-    var added by remember { mutableIntStateOf(0) }
-    var showNewCategory by remember { mutableStateOf(false) }
+    var added by rememberSaveable { mutableIntStateOf(0) }
+    var showNewCategory by rememberSaveable { mutableStateOf(false) }
     val nameFocus = remember { FocusRequester() }
     val cs = MaterialTheme.colorScheme
 
@@ -279,7 +280,7 @@ fun CategoryNameDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial) }
+    var name by rememberSaveable { mutableStateOf(initial) }
     var tried by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val problem = CatalogueRules.categoryNameError(name, categories, excludeId)

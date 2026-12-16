@@ -102,9 +102,9 @@ fun CustomerDialog(
     forCredit: Boolean = false
 ) {
     val cs = MaterialTheme.colorScheme
-    var query by remember { mutableStateOf((current as? BillCustomer.OneOff)?.name ?: "") }
-    var adding by remember { mutableStateOf(false) }
-    var book by remember { mutableStateOf(RegisterBook.MAIN) }
+    var query by rememberSaveable { mutableStateOf((current as? BillCustomer.OneOff)?.name ?: "") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var book by rememberSaveable { mutableStateOf(RegisterBook.MAIN) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { awaitDialogsOpen(); runCatching { focus.requestFocus() } }
     val suggestions = PartyPickerLogic.suggestions(customers, recentIds, query, limit = 6)
@@ -281,7 +281,7 @@ fun PaymentDialog(
     initial: BillPayment? = null
 ) {
     val cs = MaterialTheme.colorScheme
-    var step by remember { mutableStateOf(startStep) }
+    var step by rememberSaveable { mutableStateOf(startStep) }
     var cashGiven by rememberSaveable { mutableStateOf("") }
     DialogCard(origin, onDismiss) {
         when (step) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,9 +28,9 @@ fun EmployeeFormDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, wagePaise: Long?, notes: String?) -> Unit
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var wage by remember { mutableStateOf(initialWage) }
-    var notes by remember { mutableStateOf(initialNotes) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var wage by rememberSaveable { mutableStateOf(initialWage) }
+    var notes by rememberSaveable { mutableStateOf(initialNotes) }
     var nameError by remember { mutableStateOf(false) }
     var wageError by remember { mutableStateOf(false) }
 

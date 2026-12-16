@@ -82,13 +82,14 @@ fun SingleLine(content: @Composable RowScope.() -> Unit) {
         val natural = row.maxIntrinsicWidth(Constraints.Infinity)
         val maxW = constraints.maxWidth
         if (maxW == Constraints.Infinity || natural <= maxW) {
-            val p = row.measure(Constraints(minHeight = constraints.minHeight, maxHeight = constraints.maxHeight))
+            // The width is passed on (not left open): a label with a weight would get no width at all.
+            val p = row.measure(Constraints(maxWidth = maxW, minHeight = constraints.minHeight, maxHeight = constraints.maxHeight))
             val w = maxOf(p.width, constraints.minWidth)
             layout(w, p.height) { p.place((w - p.width) / 2, 0) }
         } else {
             val s = (maxW.toFloat() / natural).coerceAtLeast(MIN_SCALE)
             // Too wide even at the smallest size: let it wrap within the room it would have at that size.
-            val wrapAt = if (natural * s > maxW) (maxW / s).toInt() else Constraints.Infinity
+            val wrapAt = if (natural * s > maxW) (maxW / s).toInt() else natural
             val p = row.measure(Constraints(maxWidth = wrapAt))
             val h = (p.height * s).toInt().coerceAtLeast(constraints.minHeight)
             layout(maxW, h) {

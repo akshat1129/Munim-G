@@ -201,8 +201,8 @@ data class ItemEntity(
 // ----- Billing lateral: bills (database version 5) -----
 
 /**
- * One generated bill. Bills are never edited: a wrong one is cancelled ([status]) and kept. The
- * totals are a copy of what was printed. [customerName] is copied too (null for a walk-in), so a
+ * One generated bill. It can be edited and keeps its number (Phase B5); a cancelled one ([status]) is
+ * kept and no longer changes. The totals are a copy of what was printed. [customerName] is copied too (null for a walk-in), so a
  * renamed or deleted party never changes an old bill; [partyId] only links a saved party.
  * [creditPaise] is the part left on credit and [creditBook] the register it went to (Phase B4);
  * [paidMode] is empty when nothing was paid. [imagePath] is filled from Phase B3. [editedAt] is the

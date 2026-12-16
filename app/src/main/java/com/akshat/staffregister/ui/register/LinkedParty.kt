@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,9 +108,9 @@ fun SetOffDialog(
     val customerBase = sides.customer.balancePaise + back
     val supplierBase = sides.supplier.balancePaise + back
     val suggested = LinkRules.suggestedSetOff(customerBase, supplierBase)
-    var amount by remember { mutableStateOf(paiseToInput(editingPaise ?: suggested).takeIf { (editingPaise ?: suggested) > 0 } ?: "") }
-    var date by remember { mutableStateOf(initialDate) }
-    var note by remember { mutableStateOf(initialNote) }
+    var amount by rememberSaveable { mutableStateOf(paiseToInput(editingPaise ?: suggested).takeIf { (editingPaise ?: suggested) > 0 } ?: "") }
+    var date by rememberSaveable { mutableStateOf(initialDate) }
+    var note by rememberSaveable { mutableStateOf(initialNote) }
     var error by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     val paise = parseRupeesToPaise(amount)?.takeIf { it > 0 }

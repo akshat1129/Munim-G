@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,7 @@ import com.akshat.staffregister.ui.security.expectReturn
 fun ShopDetailsRows() {
     val settings = rememberContainer().billingSettings
     val config by settings.state.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val shop = config.shop
 
     ListItem(
@@ -80,10 +81,10 @@ fun ShopDetailsRows() {
     )
 
     if (editing) {
-        var name by remember { mutableStateOf(shop.name) }
-        var address by remember { mutableStateOf(shop.address) }
-        var phone by remember { mutableStateOf(shop.phone) }
-        var footer by remember { mutableStateOf(shop.footer) }
+        var name by rememberSaveable { mutableStateOf(shop.name) }
+        var address by rememberSaveable { mutableStateOf(shop.address) }
+        var phone by rememberSaveable { mutableStateOf(shop.phone) }
+        var footer by rememberSaveable { mutableStateOf(shop.footer) }
         LedgerAlertDialog(
             onDismissRequest = { editing = false },
             title = { Text("Shop details") },
@@ -260,7 +261,7 @@ fun BillImageRows() {
     val settings = container.billingSettings
     val gallery = container.billOutput.gallery
     val config by settings.state.collectAsStateWithLifecycle()
-    var editingFolder by remember { mutableStateOf(false) }
+    var editingFolder by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
     val needsPermission = remember(refresh) { gallery.needsPermission() }
@@ -303,7 +304,7 @@ fun BillImageRows() {
     }
 
     if (editingFolder) {
-        var text by remember { mutableStateOf(config.folder) }
+        var text by rememberSaveable { mutableStateOf(config.folder) }
         LedgerAlertDialog(
             onDismissRequest = { editingFolder = false },
             title = { Text("Folder name") },

@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 import com.akshat.staffregister.ui.common.SearchField
 import com.akshat.staffregister.domain.model.PartyType
 import com.akshat.staffregister.domain.model.RegisterBook
+import com.akshat.staffregister.ui.common.rememberRetained
 
 data class ManagePartiesUiState(
     val isLoading: Boolean = true,
@@ -114,7 +115,7 @@ fun ManagePartiesScreen(startArchived: Boolean, onOpenParty: (String) -> Unit, o
     val vm: ManagePartiesViewModel = viewModel(factory = SimpleFactory { ManagePartiesViewModel(container, startArchived) })
     val state by vm.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var dialog by remember { mutableStateOf<ManageDialog?>(null) }
+    var dialog by rememberRetained<ManageDialog?>("manage-dialog") { null } // survives a rebuild
     val cs = MaterialTheme.colorScheme
 
     Scaffold(
@@ -222,13 +223,19 @@ fun ManagePartiesScreen(startArchived: Boolean, onOpenParty: (String) -> Unit, o
                 onArchive = { vm.setArchived(p.id, true); dialog = null }
             )
         }
-        is ManageDialog.Message -> LedgerAlertDialog(
-            onDismissRequest = { dialog = null },
-            text = { Text(d.text) },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text("OK") } }
-        )
+        is ManageDialog.Message -> NoticeDialog(d.text, onDismiss = { dialog = null })
         null -> Unit
     }
+}
+
+/** A plain message with an OK button. */
+@Composable
+fun NoticeDialog(text: String, onDismiss: () -> Unit) {
+    LedgerAlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } }
+    )
 }
 
 /**

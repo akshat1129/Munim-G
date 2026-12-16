@@ -21,5 +21,5 @@ enum class PricingUnit {
 /** How money paid at the counter was paid (scope 9.3). A credit bill's unpaid part has no mode. */
 enum class PaymentMode { CASH, UPI }
 
-/** A bill is never edited; a wrong one is cancelled and kept, struck through (scope 9.4). */
+/** An active bill can be edited (Phase B5); a cancelled one is kept, struck through (scope 9.4). */
 enum class BillStatus { ACTIVE, CANCELLED }

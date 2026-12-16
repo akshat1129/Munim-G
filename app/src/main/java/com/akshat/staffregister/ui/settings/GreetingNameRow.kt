@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,7 +22,7 @@ import com.akshat.staffregister.ui.common.rememberContainer
 fun GreetingNameRow() {
     val settings = rememberContainer().greetingSettings
     val name by settings.name.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
 
     ListItem(
         modifier = Modifier.fillMaxWidth().clickable { editing = true },
@@ -30,7 +31,7 @@ fun GreetingNameRow() {
     )
 
     if (editing) {
-        var text by remember { mutableStateOf(name) }
+        var text by rememberSaveable { mutableStateOf(name) }
         LedgerAlertDialog(
             onDismissRequest = { editing = false },
             title = { Text("Greeting name") },

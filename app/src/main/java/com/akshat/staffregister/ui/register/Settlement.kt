@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -122,8 +123,8 @@ fun DiscountDialog(
     onDelete: () -> Unit,
     onSubmit: (Long, String?) -> Unit
 ) {
-    var amount by remember { mutableStateOf(paiseToInput(amountPaise)) }
-    var text by remember { mutableStateOf(note ?: "") }
+    var amount by rememberSaveable { mutableStateOf(paiseToInput(amountPaise)) }
+    var text by rememberSaveable { mutableStateOf(note ?: "") }
     var error by remember { mutableStateOf(false) }
     val paise = parseRupeesToPaise(amount)?.takeIf { it > 0 }
     LedgerAlertDialog(

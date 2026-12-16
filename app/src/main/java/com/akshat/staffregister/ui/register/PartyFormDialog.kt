@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,14 +71,14 @@ fun PartyFormDialog(
     onDismiss: () -> Unit,
     onConfirm: (PartyDraft, OpeningBalance?, String?) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial.name) }
-    var type by remember { mutableStateOf(initial.type) }
-    var book by remember { mutableStateOf(initial.book) }
-    var phone by remember { mutableStateOf(initial.phone ?: "") }
-    var note by remember { mutableStateOf(initial.note ?: "") }
-    var opening by remember { mutableStateOf("") }
-    var outstanding by remember { mutableStateOf(true) }
-    var openingDate by remember { mutableStateOf(Dates.today()) }
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var type by rememberSaveable { mutableStateOf(initial.type) }
+    var book by rememberSaveable { mutableStateOf(initial.book) }
+    var phone by rememberSaveable { mutableStateOf(initial.phone ?: "") }
+    var note by rememberSaveable { mutableStateOf(initial.note ?: "") }
+    var opening by rememberSaveable { mutableStateOf("") }
+    var outstanding by rememberSaveable { mutableStateOf(true) }
+    var openingDate by rememberSaveable { mutableStateOf(Dates.today()) }
     var nameError by remember { mutableStateOf(false) }
     var openingError by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
@@ -86,7 +87,7 @@ fun PartyFormDialog(
     // Adding only: the same name on the other side (customer vs supplier), not yet linked to anyone.
     val linkable = if (editingId != null) null else
         sameName.firstOrNull { it.type != type && it.linkedPartyId == null && !it.isArchived }
-    var linkChosen by remember { mutableStateOf(false) }
+    var linkChosen by rememberSaveable { mutableStateOf(false) }
 
     GrowInDialog(origin = origin, onDismiss = onDismiss) {
         Surface(

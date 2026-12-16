@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,19 +116,19 @@ fun PartyAccountScreen(
     val cs = MaterialTheme.colorScheme
 
     var menuOpen by remember { mutableStateOf(false) }
-    var showEdit by remember { mutableStateOf(false) }
+    var showEdit by rememberSaveable { mutableStateOf(false) }
     var showArchive by remember { mutableStateOf(false) }
     var formMode by rememberRetained<EntryFormMode?>("party-form") { null } // survives a rebuild (Phase S2)
     var actionEntry by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var deleteEntry by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var deleteStep by remember { mutableIntStateOf(0) } // 0 = none, 1 = summary, 2 = type the name
     var typedName by remember { mutableStateOf("") }
-    var showSetOff by remember { mutableStateOf(false) }
-    var editSetOff by remember { mutableStateOf<RegisterEntryEntity?>(null) }
+    var showSetOff by rememberSaveable { mutableStateOf(false) }
+    var editSetOff by rememberRetained<RegisterEntryEntity?>("party-set-off") { null }
     var showLink by remember { mutableStateOf(false) }
     var showUnlink by remember { mutableStateOf(false) }
     var showRange by remember { mutableStateOf(false) }
-    var editDiscount by remember { mutableStateOf<RegisterEntryEntity?>(null) }
+    var editDiscount by rememberRetained<RegisterEntryEntity?>("party-discount") { null }
 
     fun showUndo(message: String, onUndo: () -> Unit) {
         scope.launch {

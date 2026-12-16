@@ -19,6 +19,13 @@ class RegisterLabelsTest {
         assertEquals("Sharma has an advance of ₹3,000", balanceSentence("Sharma", PartyType.CUSTOMER, -300_000))
     }
 
+    @Test fun aRefusedLinkSaysThePartyWasStillAdded() {
+        assertEquals(
+            "Gupta was added, but the link was not made. Gupta Wholesale is already linked to someone else.",
+            linkRefusedText(" Gupta ", "Gupta Wholesale is already linked to someone else")
+        )
+    }
+
     @Test fun supplierSentences() {
         assertEquals("The shop owes Gupta ₹4,500", balanceSentence("Gupta", PartyType.SUPPLIER, 450_000))
         assertEquals("Gupta will have an advance of ₹500", balanceSentence("Gupta", PartyType.SUPPLIER, -50_000, future = true))

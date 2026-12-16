@@ -3,10 +3,7 @@ package com.akshat.staffregister.ui.billing
 import com.akshat.staffregister.ui.common.MoneyText
 import com.akshat.staffregister.ui.common.FitText
 import com.akshat.staffregister.ui.common.maxWidthFraction
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.akshat.staffregister.ui.common.LedgerAlertDialog
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -27,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -40,7 +36,6 @@ import androidx.compose.material3.Icon
 import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.akshat.staffregister.ui.common.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -56,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +70,8 @@ import com.akshat.staffregister.ui.common.SimpleFactory
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.akshat.staffregister.ui.common.rememberOriginTracker
 import kotlinx.coroutines.launch
+import com.akshat.staffregister.ui.common.rememberRetained
+import com.akshat.staffregister.ui.common.SearchField
 
 /** Which item form is open: a new item, or an existing one. */
 private sealed interface ItemForm {
@@ -97,9 +95,9 @@ fun ItemsScreen(onBack: () -> Unit) {
     val addTracker = rememberOriginTracker()
     val cs = MaterialTheme.colorScheme
 
-    var form by remember { mutableStateOf<ItemForm?>(null) }
+    var form by rememberRetained<ItemForm?>("item-form") { null } // survives a rebuild
     var confirmDelete by remember { mutableStateOf<CatalogueItem?>(null) }
-    var showCategories by remember { mutableStateOf(false) }
+    var showCategories by rememberSaveable { mutableStateOf(false) }
 
     fun showMessage(message: String, onUndo: (() -> Unit)? = null) {
         scope.launch {
@@ -152,26 +150,7 @@ fun ItemsScreen(onBack: () -> Unit) {
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = vm::setQuery,
-                    placeholder = { Text("Search items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (state.query.isNotEmpty()) {
-                            IconButton(onClick = { vm.setQuery("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-                        }
-                    },
-                    singleLine = true,
-                    // The same search box as Bills and the Register lists (Phase U2).
-                    shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = cs.surfaceContainer,
-                        focusedContainerColor = cs.surfaceContainer,
-                        unfocusedBorderColor = cs.outlineVariant
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                SearchField(state.query, vm::setQuery, "Search items")
             }
             if (state.categories.isNotEmpty()) {
                 item {
@@ -341,8 +320,8 @@ private fun CategoriesDialog(
     countItems: (String, (Int) -> Unit) -> Unit,
     onDelete: (String) -> Unit
 ) {
-    var adding by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<CatalogueCategory?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberRetained<CatalogueCategory?>("category-renaming") { null }
     var deleting by remember { mutableStateOf<Pair<CatalogueCategory, Int>?>(null) }
     val cs = MaterialTheme.colorScheme
 

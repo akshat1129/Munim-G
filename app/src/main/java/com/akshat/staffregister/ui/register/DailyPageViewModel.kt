@@ -103,6 +103,12 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
         viewModelScope.launch { repo.restoreEntries(entries) }
     }
 
+    private val _notice = MutableStateFlow<String?>(null)
+    /** Something to tell the owner, e.g. a new party that could not be linked; null when nothing. */
+    val notice: StateFlow<String?> = _notice
+
+    fun clearNotice() { _notice.value = null }
+
     fun addParty(draft: PartyDraft, opening: OpeningBalance?, linkTo: String?, onAdded: (String?) -> Unit) {
         viewModelScope.launch {
             onAdded(
@@ -111,7 +117,8 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
                     openingPaise = opening?.amountPaise,
                     openingOutstanding = opening?.outstanding ?: true,
                     openingDate = opening?.date ?: Dates.today(),
-                    linkTo = linkTo
+                    linkTo = linkTo,
+                    onLinkRefused = { reason -> _notice.value = linkRefusedText(draft.name, reason) }
                 )
             )
         }

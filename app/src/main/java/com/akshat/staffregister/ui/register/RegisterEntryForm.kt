@@ -72,12 +72,31 @@ import com.akshat.staffregister.ui.common.WorkDatePickerDialog
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 
 /** Who an entry is for: a saved party, or a name typed just for a deal settled the same day. */
 private sealed interface EntryWho {
     data class Party(val id: String) : EntryWho
     data class OneOff(val name: String) : EntryWho
 }
+
+/** Keeps who was chosen when the screen is rebuilt; "" stands for no one chosen. */
+private val EntryWhoSaver = Saver<EntryWho?, String>(
+    save = { who ->
+        when (who) {
+            is EntryWho.Party -> "P" + who.id
+            is EntryWho.OneOff -> "O" + who.name
+            null -> ""
+        }
+    },
+    restore = { saved ->
+        when (saved.firstOrNull()) {
+            'P' -> EntryWho.Party(saved.drop(1))
+            'O' -> EntryWho.OneOff(saved.drop(1))
+            else -> null
+        }
+    }
+)
 
 /** Room for "Purchase on credit" on a narrow phone: it wraps to two lines rather than being cut. */
 private val KindPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -123,9 +142,9 @@ fun RegisterEntryForm(
         fixedPartyId != null -> EntryWho.Party(fixedPartyId)
         else -> null
     }
-    var who by remember { mutableStateOf(startWho) }
-    // What was typed survives the screen being rebuilt (dark mode, font size, the app sent to the
-    // background and closed by Android): saveable, not just remembered (Phase S2).
+    // What was chosen and typed survives the screen being rebuilt (dark mode, font size, the app sent
+    // to the background and closed by Android): saveable, not just remembered (Phase S2).
+    var who by rememberSaveable(stateSaver = EntryWhoSaver) { mutableStateOf(startWho) }
     var query by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(editing?.type ?: initialType) }
     var amount by rememberSaveable { mutableStateOf(editing?.let { paiseToInput(abs(it.signedAmountPaise)) } ?: "") }
@@ -135,9 +154,9 @@ fun RegisterEntryForm(
     var amountError by remember { mutableStateOf<String?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
     var showPicker by remember { mutableStateOf(false) }
-    var newPartyName by remember { mutableStateOf<String?>(null) }
-    var savedCount by remember { mutableStateOf(0) }
-    var letGo by remember { mutableStateOf(false) }
+    var newPartyName by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedCount by rememberSaveable { mutableStateOf(0) }
+    var letGo by rememberSaveable { mutableStateOf(false) }
     var lines by remember { mutableStateOf<List<ClearingLine>>(emptyList()) }
     val searchFocus = remember { FocusRequester() }
     val amountFocus = remember { FocusRequester() }

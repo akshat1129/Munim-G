@@ -113,7 +113,8 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     /**
      * Adds a party, and its opening balance as an entry when [openingPaise] is above zero.
      * [openingOutstanding] = true means money is owed (to or by the shop); false = paid in advance.
-     * [linkTo] links the new party to that party of the other type (same person), when allowed.
+     * [linkTo] links the new party to that party of the other type (same person), when allowed. When
+     * the link is refused the party is still added, and [onLinkRefused] gets the reason.
      * Returns the new party's id, or null if the details are not valid.
      */
     suspend fun addParty(
@@ -121,7 +122,8 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         openingPaise: Long? = null,
         openingOutstanding: Boolean = true,
         openingDate: String = today(),
-        linkTo: String? = null
+        linkTo: String? = null,
+        onLinkRefused: (reason: String) -> Unit = {}
     ): String? {
         val clean = draft.cleaned() ?: return null
         if (openingPaise != null && RegisterRules.entryError(
@@ -129,7 +131,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
             ) != null
         ) return null
         val id = UUID.randomUUID().toString()
-        db.withTransaction {
+        val refused = db.withTransaction {
             val now = System.currentTimeMillis()
             dao.insertParty(
                 PartyEntity(id, clean.name, clean.type, clean.book, clean.phone, clean.note, createdAt = now, updatedAt = now)
@@ -145,8 +147,9 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
                 dao.insertEntry(entry)
                 audit("register_entry", entry.id, "ADDED", null, describe(entry, clean.name), now)
             }
-            if (linkTo != null) linkInside(id, linkTo, now)
+            linkTo?.let { linkInside(id, it, now) }
         }
+        if (refused != null) onLinkRefused(refused)
         return id
     }
 

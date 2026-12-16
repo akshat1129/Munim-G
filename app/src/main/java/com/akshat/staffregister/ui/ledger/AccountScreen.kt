@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,7 +129,7 @@ fun AccountScreen(employeeId: String, onOpenDate: (String) -> Unit, onBack: () -
     val cs = MaterialTheme.colorScheme
 
     var menuOpen by remember { mutableStateOf(false) }
-    var showEdit by remember { mutableStateOf(false) }
+    var showEdit by rememberSaveable { mutableStateOf(false) }
     var showDeactivate by remember { mutableStateOf(false) }
     var formMode by rememberRetained<FormMode?>("account-form") { null } // survives a rebuild (Phase S2)
     var pending by remember { mutableStateOf<PendingTx?>(null) }

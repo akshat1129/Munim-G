@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,12 +72,27 @@ import androidx.compose.foundation.clickable
  * The app lock (scope 12.2; the whole app since Phase S3). While locked, the lock screen covers the
  * whole app in a window of its own, above any pop-up that was open. The app underneath keeps its
  * state, so a half-typed form is still there after unlocking. Back leaves the app.
+ *
+ * After "Forgot PIN?" the new PIN is asked for here, not on the lock screen: removing the old PIN
+ * unlocks the app, so the lock screen (and anything it shows) is gone at that moment.
  */
 @Composable
 fun AppLock() {
     val lock = rememberContainer().pinLock
     val locked by lock.locked.collectAsStateWithLifecycle()
-    if (!locked) return
+    var chooseNewPin by rememberSaveable { mutableStateOf(false) }
+    if (!locked) {
+        if (chooseNewPin) {
+            SetPinDialog(
+                title = "Set a new PIN",
+                intro = "The old PIN was removed. Choose a new one, or skip to leave the PIN off.",
+                dismissLabel = "Skip",
+                onDismiss = { chooseNewPin = false },
+                onSaved = { chooseNewPin = false }
+            )
+        }
+        return
+    }
     val context = LocalContext.current
     // Covers the app at once, before the lock's own window appears.
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
@@ -89,7 +105,7 @@ fun AppLock() {
         )
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.fillMaxSize().systemBarsPadding()) { PinPad(lock) }
+            Box(Modifier.fillMaxSize().systemBarsPadding()) { PinPad(lock, onPinForgotten = { chooseNewPin = true; lock.removePin() }) }
         }
     }
 }
@@ -117,8 +133,9 @@ private fun askBiometric(context: Context, lock: PinLock, onMessage: (String?) -
     )
 }
 
+/** [onPinForgotten] runs once the phone's own screen lock has confirmed the owner. */
 @Composable
-private fun PinPad(lock: PinLock) {
+private fun PinPad(lock: PinLock, onPinForgotten: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var typed by remember { mutableStateOf("") }
@@ -126,7 +143,6 @@ private fun PinPad(lock: PinLock) {
     var message by remember { mutableStateOf<String?>(null) }
     var waitMs by remember { mutableLongStateOf(lock.waitMs()) }
     var showForgot by remember { mutableStateOf(false) }
-    var showNewPin by remember { mutableStateOf(false) }
     val biometricOn by lock.biometricOn.collectAsStateWithLifecycle()
     val biometricReady = biometricOn && rememberBiometricAvailability() == Biometrics.Availability.READY
     val cs = MaterialTheme.colorScheme
@@ -146,10 +162,7 @@ private fun PinPad(lock: PinLock) {
 
     // Forgot the PIN: the phone's own screen lock (pattern, PIN or fingerprint) proves it is the owner.
     val confirmDevice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            lock.removePin()
-            showNewPin = true
-        }
+        if (result.resultCode == Activity.RESULT_OK) onPinForgotten()
     }
 
     fun press(d: Char) {
@@ -250,16 +263,6 @@ private fun PinPad(lock: PinLock) {
                 }
             },
             dismissButton = if (secure) { { TextButton(onClick = { showForgot = false }) { Text("Cancel") } } } else null
-        )
-    }
-
-    if (showNewPin) {
-        SetPinDialog(
-            title = "Set a new PIN",
-            intro = "The old PIN was removed. Choose a new one, or skip to leave the PIN off.",
-            dismissLabel = "Skip",
-            onDismiss = { showNewPin = false },
-            onSaved = { showNewPin = false }
         )
     }
 }

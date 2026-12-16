@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,7 @@ fun PartyListPage(book: RegisterBook, onOpenParty: (String) -> Unit, onOpenArchi
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
     val masked by vm.totalsMasked.collectAsStateWithLifecycle()
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
     val addTracker = rememberOriginTracker()
     val cs = MaterialTheme.colorScheme
     val lc = LocalLedgerColors.current
@@ -195,6 +196,9 @@ fun PartyListPage(book: RegisterBook, onOpenParty: (String) -> Unit, onOpenArchi
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).then(addTracker.modifier)
         )
     }
+
+    val notice by vm.notice.collectAsStateWithLifecycle()
+    notice?.let { NoticeDialog(it, onDismiss = vm::clearNotice) }
 
     if (showAdd) {
         PartyFormDialog(

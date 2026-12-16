@@ -83,6 +83,10 @@ fun supplierSideSentence(name: String, balancePaise: Long): String = when {
     else -> "Nothing due on the supplier side"
 }
 
+/** After adding a party whose link to the same person on the other side was refused ([reason]). */
+fun linkRefusedText(name: String, reason: String): String =
+    "${name.trim()} was added, but the link was not made. $reason."
+
 /** The person's overall figure across both sides: customer balance less supplier balance. */
 fun overallSentence(netPaise: Long): String = when {
     netPaise > 0 -> "Overall ${formatInr(netPaise)} to receive"

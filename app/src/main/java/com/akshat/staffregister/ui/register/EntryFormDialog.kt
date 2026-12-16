@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -76,11 +77,11 @@ fun EntryFormDialog(
     onDismiss: () -> Unit,
     onSubmit: (EntryInput) -> Unit
 ) {
-    var type by remember { mutableStateOf(initialType) }
-    var date by remember { mutableStateOf(initialDate) }
-    var amount by remember { mutableStateOf(initialAmount) }
-    var note by remember { mutableStateOf(initialNote) }
-    var outstanding by remember { mutableStateOf(initialOutstanding) }
+    var type by rememberSaveable { mutableStateOf(initialType) }
+    var date by rememberSaveable { mutableStateOf(initialDate) }
+    var amount by rememberSaveable { mutableStateOf(initialAmount) }
+    var note by rememberSaveable { mutableStateOf(initialNote) }
+    var outstanding by rememberSaveable { mutableStateOf(initialOutstanding) }
     var amountError by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
