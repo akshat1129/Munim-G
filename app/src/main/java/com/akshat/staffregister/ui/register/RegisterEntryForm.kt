@@ -340,10 +340,10 @@ fun RegisterEntryForm(
                         }
                     }
                     if (editing != null && oneOff == null) {
-                        // The Daily Panna's own buttons settle an entry, so a payment for it is never left behind.
+                        // The menu on the Daily Panna settles an entry, so a payment for it is never left behind.
                         if (keepsSettled) {
                             Text(
-                                "Settled: not in the register. To take the mark off, tap Settled on the Daily Panna.",
+                                "Settled: not in the register. To take the mark off, choose Not settled in its menu on the Daily Panna.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

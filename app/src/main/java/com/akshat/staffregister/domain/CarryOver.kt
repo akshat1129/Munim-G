@@ -53,6 +53,15 @@ object CarryOverRules {
         else -> EntryPlace.WAITING
     }
 
+    /**
+     * Which entries can be settled from their menu: a credit sale, or anything a credit or part paid
+     * bill wrote (it settles as a whole). What the shop owes is never settled later: a purchase paid on
+     * the spot is marked so while it is written, and the rest is carried over. A payment on its own is
+     * carried over too; it can only be ticked along with the sale it was for.
+     */
+    fun canSettleLater(type: RegisterEntryType, fromBill: Boolean): Boolean =
+        type == RegisterEntryType.CREDIT_SALE || fromBill
+
     fun isGoods(type: RegisterEntryType): Boolean = type.canBeSettledToday
 
     /**

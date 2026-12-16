@@ -78,8 +78,8 @@ object BillEditRules {
             "$customerName has already paid ${formatInr(block.paidPaise)} towards this bill, " +
                 "so at least ${formatInr(block.paidPaise)} must stay on credit. Choose Credit or Part paid, or cancel the bill."
         EditBlock.Settled ->
-            "This bill is settled on the Daily Panna. To change its amounts or customer, first tap Settled there " +
-                "to take the mark off. If it was paid in full, you can change it to Cash or UPI here."
+            "This bill is settled on the Daily Panna. To change its amounts or customer, first choose Not settled " +
+                "in its menu there. If it was paid in full, you can change it to Cash or UPI here."
     }
 
     /** "6 Dec, 4:40 PM": when the bill was last edited, as shown on the bill. */

@@ -462,7 +462,7 @@ private fun PartPaidForm(
     val rest = if (paid != null && paid in 1 until totalPaise) totalPaise - paid else totalPaise
     CreditDestination(party, rest, dayLabel)
     Text(
-        "The register gets the Credit sale for the full ${formatInr(totalPaise)} and a Payment received for the part paid.",
+        "It is written as a Credit sale for the full ${formatInr(totalPaise)} and a Payment received for the part paid.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp)

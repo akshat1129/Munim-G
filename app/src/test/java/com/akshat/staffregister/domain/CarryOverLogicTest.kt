@@ -6,6 +6,8 @@ import com.akshat.staffregister.domain.model.RegisterEntryType.DISCOUNT
 import com.akshat.staffregister.domain.model.RegisterEntryType.PAYMENT_MADE
 import com.akshat.staffregister.domain.model.RegisterEntryType.PAYMENT_RECEIVED
 import com.akshat.staffregister.domain.model.RegisterEntryType.PURCHASE_ON_CREDIT
+import com.akshat.staffregister.ui.register.EditPlace
+import com.akshat.staffregister.ui.register.editPlace
 import com.akshat.staffregister.ui.register.settleHint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +35,22 @@ class CarryOverLogicTest {
         assertEquals(setOf("p2"), plan.suggested)
         assertEquals(setOf("p1", "p2"), plan.copy(partners = listOf(item("p1", PAYMENT_RECEIVED, -300), item("p2", PAYMENT_RECEIVED, -700))).suggested)
         assertTrue(plan.copy(partners = listOf(item("p1", PAYMENT_RECEIVED, -300))).suggested.isEmpty())
+    }
+
+    @Test fun onlyCreditSalesAndTheirBillsCanBeSettledFromTheMenu() {
+        assertTrue(CarryOverRules.canSettleLater(CREDIT_SALE, fromBill = false))
+        assertTrue(CarryOverRules.canSettleLater(CREDIT_SALE, fromBill = true))
+        assertTrue(CarryOverRules.canSettleLater(PAYMENT_RECEIVED, fromBill = true)) // the part paid on a bill
+        (RegisterEntryType.entries - CREDIT_SALE).forEach { assertFalse(it.name, CarryOverRules.canSettleLater(it, fromBill = false)) }
+    }
+
+    @Test fun everyEntryHasAPlaceToBeEdited() {
+        assertEquals(EditPlace.BILL, editPlace(CREDIT_SALE, fromBill = true))
+        assertEquals(EditPlace.ACCOUNT, editPlace(RegisterEntryType.SET_OFF, fromBill = false))
+        assertEquals(EditPlace.ACCOUNT, editPlace(RegisterEntryType.OPENING_BALANCE, fromBill = false))
+        listOf(CREDIT_SALE, PURCHASE_ON_CREDIT, PAYMENT_RECEIVED, PAYMENT_MADE, DISCOUNT).forEach {
+            assertEquals(it.name, EditPlace.HERE, editPlace(it, fromBill = false))
+        }
     }
 
     @Test fun aPaymentIsSettledOnlyAgainstGoodsOfTheSameDay() {

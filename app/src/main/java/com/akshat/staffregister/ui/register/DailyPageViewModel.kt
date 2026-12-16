@@ -102,6 +102,14 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
         }
     }
 
+    fun updateDiscount(entry: RegisterEntryEntity, amountPaise: Long, note: String?, onSaved: (RegisterEntryEntity?) -> Unit) {
+        viewModelScope.launch {
+            val previous = repo.updateDiscount(entry.id, amountPaise, note)
+            if (previous == null && entry.settledToday) _notice.value = SETTLED_TOGETHER_NOTICE
+            onSaved(previous)
+        }
+    }
+
     fun revert(previous: RegisterEntryEntity) {
         viewModelScope.launch { repo.revertEntry(previous) }
     }

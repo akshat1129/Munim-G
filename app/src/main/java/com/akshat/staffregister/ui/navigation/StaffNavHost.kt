@@ -63,9 +63,9 @@ object Routes {
     fun parties(archived: Boolean = false) = "parties?archived=$archived"
     const val CARRY_OVER = "register/carry-over"
     const val ITEMS = "billing/items"
-    const val BILL = "billing/bill/{billId}"
+    const val BILL = "billing/bill/{billId}?edit={edit}"
     fun party(partyId: String) = "party/$partyId"
-    fun bill(billId: String) = "billing/bill/$billId"
+    fun bill(billId: String, edit: Boolean = false) = "billing/bill/$billId?edit=$edit"
     fun account(employeeId: String) = "account/$employeeId"
 }
 
@@ -234,7 +234,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                         nav.go(Routes.parties(archived))
                     },
                     onOpenCarryOver = { nav.go(Routes.CARRY_OVER) },
-                    onOpenBill = { nav.go(Routes.bill(it)) },
+                    onOpenBill = { id, edit -> nav.go(Routes.bill(id, edit)) },
                     bottomBar = bottomBar
                 )
             } }
@@ -283,17 +283,29 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                 )
             }
             composable(Routes.CARRY_OVER) {
-                CarryOverScreen(onBack = { nav.back() })
+                CarryOverScreen(
+                    onBack = { nav.back() },
+                    onOpenParty = { nav.go(Routes.party(it)) },
+                    onEditBill = { nav.go(Routes.bill(it, edit = true)) }
+                )
             }
             composable(Routes.ITEMS) {
                 ItemsScreen(onBack = { nav.back() })
             }
             composable(
                 route = Routes.BILL,
-                arguments = listOf(navArgument("billId") { type = NavType.StringType })
+                arguments = listOf(
+                    navArgument("billId") { type = NavType.StringType },
+                    navArgument("edit") { type = NavType.BoolType; defaultValue = false }
+                )
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("billId")
-                if (id != null) BillScreen(billId = id, onBack = { nav.back() }, onOpenItems = { nav.go(Routes.ITEMS) })
+                if (id != null) {
+                    BillScreen(
+                        billId = id, onBack = { nav.back() }, onOpenItems = { nav.go(Routes.ITEMS) },
+                        startEditing = backStackEntry.arguments?.getBoolean("edit") == true
+                    )
+                }
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(

@@ -34,7 +34,7 @@ fun RegisterScreen(
     /** Customers and suppliers (Phase S3); true opens it on the archived ones. */
     onOpenParties: (archived: Boolean) -> Unit,
     onOpenCarryOver: () -> Unit,
-    onOpenBill: (String) -> Unit,
+    onOpenBill: (id: String, edit: Boolean) -> Unit,
     bottomBar: @Composable () -> Unit
 ) {
     val pager = rememberPagerState { RegisterTabs.size }

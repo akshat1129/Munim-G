@@ -70,18 +70,22 @@ import com.akshat.staffregister.ui.common.SimpleFactory
 import com.akshat.staffregister.ui.common.WorkDatePickerDialog
 import com.akshat.staffregister.ui.common.rememberContainer
 import com.akshat.staffregister.ui.common.rememberOriginTracker
-import com.akshat.staffregister.ui.ledger.DeleteTransactionDialog
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.akshat.staffregister.ui.common.rememberRetained
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.akshat.staffregister.domain.CarryOverRules
+import com.akshat.staffregister.ui.common.IconButton
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextDecoration
 import com.akshat.staffregister.domain.EntryPlace
 import com.akshat.staffregister.domain.model.RegisterBook
-
-/** Changed from the party's account (they need its balance), so tapping one on the daily page opens it. */
-private val ACCOUNT_ONLY = setOf(RegisterEntryType.OPENING_BALANCE, RegisterEntryType.SET_OFF, RegisterEntryType.DISCOUNT)
 
 private sealed interface DailyForm {
     data class Add(val origin: Offset?) : DailyForm
@@ -90,12 +94,12 @@ private sealed interface DailyForm {
 
 /**
  * The daily page (scope 6.1): a date bar, Money in / Money out for that day, the day's entries with
- * the newest at the top, and a large Add entry button. Each waiting entry has a Settle button, and
- * one row above them opens the carry-over list. Tapping an entry opens it for editing.
- * Opening balances, set-offs and discounts are changed from the party's account, so tapping one opens it.
+ * the newest at the top, and a large Add entry button. One row above them opens the carry-over list.
+ * Each entry has a menu with Edit and, for a credit sale or a bill on credit, Settle. Tapping an entry
+ * opens it too (see [editPlace]).
  */
 @Composable
-fun DailyPage(onOpenParty: (String) -> Unit, onOpenCarryOver: () -> Unit, onOpenBill: (String) -> Unit = {}) {
+fun DailyPage(onOpenParty: (String) -> Unit, onOpenCarryOver: () -> Unit, onOpenBill: (id: String, edit: Boolean) -> Unit = { _, _ -> }) {
     val container = rememberContainer()
     val vm: DailyPageViewModel = viewModel(key = "daily-page", factory = SimpleFactory { DailyPageViewModel(container) })
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -108,7 +112,6 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenCarryOver: () -> Unit, onOpen
     // Retained, so an open form survives the screen being rebuilt (Phase S2).
     var form by rememberRetained<DailyForm?>("daily-form") { null }
     var justAdded by remember { mutableStateOf<String?>(null) }
-    var confirmDelete by remember { mutableStateOf<RegisterEntryEntity?>(null) }
     var showPicker by remember { mutableStateOf(false) }
     val dayTurn = remember { PageTurn() }
 
@@ -200,22 +203,19 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenCarryOver: () -> Unit, onOpen
                         }
                     }
                     items(s.rows, key = { it.entry.id }) { row ->
+                        val e = row.entry
+                        fun open(editBill: Boolean) = when (editPlace(e.type, e.billId != null)) {
+                            EditPlace.BILL -> onOpenBill(e.billId!!, editBill)
+                            EditPlace.ACCOUNT -> onOpenParty(e.partyId!!)
+                            EditPlace.HERE -> form = DailyForm.Edit(e)
+                        }
                         DailyRow(
                             row,
-                            fresh = row.entry.id == justAdded,
-                            onClick = {
-                                val e = row.entry
-                                if (e.billId != null) {
-                                    // Made by a credit bill: read-only here, so it opens the bill.
-                                    onOpenBill(e.billId)
-                                } else if (e.type in ACCOUNT_ONLY && e.partyId != null) {
-                                    onOpenParty(e.partyId)
-                                } else {
-                                    form = DailyForm.Edit(e)
-                                }
-                            },
+                            fresh = e.id == justAdded,
+                            onClick = { open(editBill = false) },
                             modifier = Modifier.animateItem(),
-                            onSettle = { vm.settling.ask(row.entry.id, it) }
+                            onEdit = { open(editBill = true) },
+                            onSettle = { vm.settling.ask(e.id, it) }
                         )
                     }
                 }
@@ -231,57 +231,35 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenCarryOver: () -> Unit, onOpen
         )
     }
 
-    val f = form
-    if (f != null) {
-        val editing = (f as? DailyForm.Edit)?.entry
+    (form as? DailyForm.Add)?.let { f ->
         RegisterEntryForm(
-            title = if (editing == null) "Add entry" else "Edit entry",
+            title = "Add entry",
             parties = state.parties,
             recentIds = state.recentIds,
             initialDate = state.date,
             rememberedMoney = vm.lastChoiceMoney,
-            origin = (f as? DailyForm.Add)?.origin,
-            editing = editing,
-            allowAddAnother = editing == null,
+            origin = f.origin,
+            editing = null,
+            allowAddAnother = true,
             onRememberChoice = { vm.lastChoiceMoney = it },
             onCreateParty = { draft, opening, linkTo, onAdded -> vm.addParty(draft, opening, linkTo, onAdded) },
-            onDelete = editing?.let { e -> { form = null; confirmDelete = e } },
+            onDelete = null,
             onDismiss = { form = null },
             loadLines = { vm.clearingLines(it) },
             onSubmit = { draft, addAnother, discount ->
-                if (editing == null) {
-                    vm.add(draft, discount) { id ->
-                        justAdded = id
-                        if (id != null) showUndo("${formatInr(draft.amountPaise)} ${draft.type.label().lowercase()} saved") { vm.delete(id) }
-                    }
-                    // Back-dated entries belong to their own day: show that day.
-                    if (draft.date != state.date) vm.setDate(draft.date)
-                } else {
-                    vm.update(editing.id, draft) { previous ->
-                        if (previous != null) showUndo("Entry updated") { vm.revert(previous) }
-                    }
+                vm.add(draft, discount) { id ->
+                    justAdded = id
+                    if (id != null) showUndo("${formatInr(draft.amountPaise)} ${draft.type.label().lowercase()} saved") { vm.delete(id) }
                 }
+                // Back-dated entries belong to their own day: show that day.
+                if (draft.date != state.date) vm.setDate(draft.date)
                 if (!addAnother) form = null
             }
         )
     }
+    EntryEditor(vm, (form as? DailyForm.Edit)?.entry, onClose = { form = null }, showUndo = ::showUndo)
 
-    val notice by vm.notice.collectAsStateWithLifecycle()
-    notice?.let { NoticeDialog(it, onDismiss = vm::clearNotice) }
     SettleHost(vm.settling, ::showUndo)
-
-    confirmDelete?.let { e ->
-        val name = state.rows.firstOrNull { it.entry.id == e.id }?.name ?: e.oneOffName ?: ""
-        DeleteTransactionDialog(
-            text = "Delete the ${e.type.label().lowercase()} of ${formatInr(abs(e.signedAmountPaise))} for $name " +
-                "dated ${Dates.shortDisplay(e.entryDate)}?",
-            onDismiss = { confirmDelete = null },
-            onConfirm = {
-                vm.delete(e.id, settled = e.settledToday) { removed -> if (removed.isNotEmpty()) showUndo("Entry deleted") { vm.restore(removed) } }
-                confirmDelete = null
-            }
-        )
-    }
 
     if (showPicker) {
         WorkDatePickerDialog(initial = state.date, onPick = { vm.setDate(it) }, onDismiss = { showPicker = false })
@@ -326,8 +304,8 @@ private fun DayTotalStyle() = MaterialTheme.typography.headlineMedium.copy(fontS
 
 /**
  * One line of the daily page or the carry-over list: name, kind (and note), amount, and where the
- * entry stands. A waiting entry has a Settle button; a settled one is struck through, and tapping
- * its Settled tag takes the mark off ([onSettle] gets true or false). [onClick] null: not tappable.
+ * entry stands (nothing while it waits; a settled one is struck through). Its menu has Edit, and Settle or
+ * Not settled where that applies ([onSettle] gets true or false). [onClick] null: not tappable.
  */
 @Composable
 internal fun DailyRow(
@@ -336,6 +314,7 @@ internal fun DailyRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     showDate: Boolean = false,
+    onEdit: () -> Unit,
     onSettle: (Boolean) -> Unit
 ) {
     val e = row.entry
@@ -346,7 +325,7 @@ internal fun DailyRow(
     val strike = if (settled) TextDecoration.LineThrough else null
     Column(modifier.fillMaxWidth().freshGlow(fresh).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
         Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (place == EntryPlace.REGISTER) 12.dp else 4.dp),
+            Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f).alpha(if (settled) 0.8f else 1f)) {
@@ -380,38 +359,66 @@ internal fun DailyRow(
                         else -> cs.onSurface
                     }
                 )
-                when (place) {
-                    EntryPlace.WAITING -> Surface(
-                        onClick = { onSettle(true) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(1.dp, cs.primary)
-                    ) {
-                        FitText("Settle", color = cs.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp))
-                    }
-                    EntryPlace.SETTLED ->
-                        // A name that is not saved is always settled, so its mark stays.
-                        DailyTagChip(dailyTag(true, row.book), Modifier, onClick = if (e.partyId != null) { { onSettle(false) } } else null)
-                    EntryPlace.REGISTER -> DailyTagChip(dailyTag(false, row.book), Modifier.padding(top = 4.dp))
-                }
+                if (place != EntryPlace.WAITING) DailyTagChip(dailyTag(settled, row.book), Modifier.padding(top = 4.dp))
             }
+            EntryMenu(row, place, onEdit, onSettle)
         }
         LedgerRule()
     }
 }
 
+/** The three dots on an entry. */
+@Composable
+private fun EntryMenu(row: DailyEntry, place: EntryPlace, onEdit: () -> Unit, onSettle: (Boolean) -> Unit) {
+    val e = row.entry
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = "More for ${row.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        when (editPlace(e.type, e.billId != null)) {
+                            EditPlace.HERE -> "Edit"
+                            EditPlace.BILL -> "Edit bill"
+                            EditPlace.ACCOUNT -> "Edit in account"
+                        }
+                    )
+                },
+                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                onClick = { open = false; onEdit() }
+            )
+            if (place == EntryPlace.WAITING && CarryOverRules.canSettleLater(e.type, e.billId != null)) {
+                DropdownMenuItem(
+                    text = { Text("Settle") },
+                    leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
+                    onClick = { open = false; onSettle(true) }
+                )
+            }
+            // A name that is not saved is always settled, so its mark stays.
+            if (place == EntryPlace.SETTLED && e.partyId != null) {
+                DropdownMenuItem(
+                    text = { Text("Not settled") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
+                    onClick = { open = false; onSettle(false) }
+                )
+            }
+        }
+    }
+}
+
 /** "Settled", "Register" or "Local": text, never colour alone. */
 @Composable
-private fun DailyTagChip(tag: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+private fun DailyTagChip(tag: String, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val (bg, fg) = when (tag) {
         "Settled" -> cs.surfaceContainerHighest to cs.onSurfaceVariant
         "Local" -> cs.tertiaryContainer to cs.onTertiaryContainer
         else -> cs.secondaryContainer to cs.onSecondaryContainer
     }
-    val text: @Composable () -> Unit = {
+    Surface(shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier) {
         FitText(tag, color = fg, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
     }
-    if (onClick != null) Surface(onClick = onClick, shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier, content = text)
-    else Surface(shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier, content = text)
 }

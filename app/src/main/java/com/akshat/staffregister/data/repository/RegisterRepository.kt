@@ -515,7 +515,8 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     /**
      * What settling entry [id] (or, with [settle] false, taking its mark off) would involve: the sum
      * it stands for and the party's entries that can go with it. Null when it is not possible: the
-     * entry is gone, already in the register, already so, or a one-off name (always settled).
+     * entry is gone, already in the register, already so, a one-off name (always settled), or not one
+     * that can be settled later ([CarryOverRules.canSettleLater]).
      */
     suspend fun settlePlan(id: String, settle: Boolean): SettlePlan? = db.withTransaction {
         val e = dao.getEntry(id) ?: return@withTransaction null
@@ -525,6 +526,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         suspend fun item(h: RegisterEntryEntity) =
             SettleItem(h.id, h.type, group(h).sumOf { it.signedAmountPaise }, h.entryDate, h.note)
         val head = headOf(e)
+        if (settle && !CarryOverRules.canSettleLater(head.type, head.billId != null)) return@withTransaction null
         val others = dao.entriesFor(partyId).filter { it.entryDate == e.entryDate && changeable(it) }
             .map { headOf(it) }.distinctBy { it.id }
             .filter { it.id != head.id && CarryOverRules.isGoods(it.type) != CarryOverRules.isGoods(head.type) }
@@ -538,11 +540,18 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
      * Marks entries settled (struck off the Daily Panna, never in the register) or takes the mark
      * off, so they wait again. A bill's entries, and a payment with its discount, always change
      * together. All or nothing: returns the ids changed, or an empty list when any of them cannot
-     * change or a payment would be settled without goods to cover it.
+     * change or a payment would be settled without goods to cover it. Settling needs a credit sale
+     * among them, with at most its payments beside it; [undo] puts back marks that were just taken
+     * off, whatever they were on.
      */
-    suspend fun setSettled(ids: Collection<String>, settled: Boolean): List<String> = db.withTransaction {
+    suspend fun setSettled(ids: Collection<String>, settled: Boolean, undo: Boolean = false): List<String> = db.withTransaction {
         val chosen = ids.map { dao.getEntry(it) ?: return@withTransaction emptyList() }
-        val all = chosen.flatMap { group(headOf(it)) }.distinctBy { it.id }
+        val heads = chosen.map { headOf(it) }.distinctBy { it.id }
+        if (settled && !undo) {
+            val (sales, others) = heads.partition { CarryOverRules.canSettleLater(it.type, it.billId != null) }
+            if (sales.isEmpty() || others.any { it.type != RegisterEntryType.PAYMENT_RECEIVED }) return@withTransaction emptyList()
+        }
+        val all = heads.flatMap { group(it) }.distinctBy { it.id }
         val ok = all.all { it.partyId != null && if (settled) it.isWaiting && it.type.canSettle else it.settledToday }
         if (!ok) return@withTransaction emptyList()
         val now = System.currentTimeMillis()

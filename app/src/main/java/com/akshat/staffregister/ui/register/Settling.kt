@@ -34,15 +34,15 @@ import kotlin.math.abs
 
 /** Shown when goods that were settled together with a payment cannot be changed on their own. */
 const val SETTLED_TOGETHER_NOTICE =
-    "Not changed: a payment is settled together with these goods. Tap Settled on the entry to take the mark off first."
+    "Not changed: a payment is settled together with these goods. Choose Not settled in the entry's menu first."
 
 /** Entries whose settled mark was just changed, for the Undo message. */
 data class SettleDone(val ids: List<String>, val settled: Boolean, val name: String, val amountPaise: Long)
 
 /**
  * Settling entries, shared by the Daily Panna and the carry-over list. An entry with nothing to
- * decide is settled at once (with Undo). When the party also has a payment (or goods) that day, or
- * the entry cannot be settled on its own, [plan] opens the question first.
+ * decide is settled at once (with Undo). When the party also has a payment that day, or taking the
+ * mark off concerns other entries too, [plan] opens the question first.
  */
 class SettleController(private val repo: RegisterRepository, private val scope: CoroutineScope) {
     private val _plan = MutableStateFlow<SettlePlan?>(null)
@@ -66,7 +66,7 @@ class SettleController(private val repo: RegisterRepository, private val scope: 
     fun cancel() { _plan.value = null }
 
     fun undo(d: SettleDone) {
-        scope.launch { repo.setSettled(d.ids, !d.settled) }
+        scope.launch { repo.setSettled(d.ids, !d.settled, undo = true) }
     }
 
     fun clearDone() { _done.value = null }
@@ -100,7 +100,6 @@ private fun SettleDialog(plan: SettlePlan, onDismiss: () -> Unit, onConfirm: (Se
             if (plan.settle || plan.allowed(plan.suggested)) plan.suggested else plan.partners.map { it.id }.toSet()
         )
     }
-    val goods = CarryOverRules.isGoods(plan.item.type)
     val allowed = plan.allowed(ticked)
     val possible = plan.partners.isNotEmpty() || allowed
     val amount = formatInr(abs(plan.item.netPaise))
@@ -110,7 +109,7 @@ private fun SettleDialog(plan: SettlePlan, onDismiss: () -> Unit, onConfirm: (Se
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "${plan.name} · ${plan.item.type.label()} of $amount. " + when {
+                    "${plan.name} · ${plan.item.type.label()} of $amount${plan.item.note?.let { " ($it)" } ?: ""}. " + when {
                         !possible -> ""
                         plan.settle -> "It is struck off here and never goes to the register."
                         else -> "It waits on the Daily Panna again, to be carried over."
@@ -119,11 +118,7 @@ private fun SettleDialog(plan: SettlePlan, onDismiss: () -> Unit, onConfirm: (Se
                 )
                 if (plan.partners.isNotEmpty()) {
                     Text(
-                        when {
-                            !plan.settle -> "Take the mark off these too:"
-                            goods -> "Was this payment for it? Tick it to settle both:"
-                            else -> "What was it for? Tick it to settle both:"
-                        },
+                        if (plan.settle) "Was this payment for it? Tick it to settle both:" else "Take the mark off these too:",
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 12.dp)
                     )
@@ -166,16 +161,12 @@ private fun SettleDialog(plan: SettlePlan, onDismiss: () -> Unit, onConfirm: (Se
 /** What the ticked choice means, or why it cannot be done; null when there is nothing to add. */
 internal fun settleHint(plan: SettlePlan, ticked: Set<String>): String? {
     val net = plan.netAfter(ticked)
-    val goods = CarryOverRules.isGoods(plan.item.type)
     return when {
         !CarryOverRules.netAllowed(net) && !plan.settle ->
             "The payment settled with it must come off too, or that money would be in neither place."
-        !CarryOverRules.netAllowed(net) && ticked.isEmpty() && !goods ->
-            "A payment can be settled only together with goods of the same day. For older goods, carry it over, " +
-                "so it comes off the balance in the register."
         !CarryOverRules.netAllowed(net) ->
             "The payment is ${formatInr(-net)} more than the goods. That part must reach the register, so carry both over instead."
-        plan.settle && goods && ticked.isEmpty() -> "Counted as paid in full today. An unticked payment is carried over on its own."
+        plan.settle && ticked.isEmpty() -> "Counted as paid in full today. An unticked payment is carried over on its own."
         plan.settle && net > 0 && plan.settledNetPaise == 0L -> "The other ${formatInr(net)} is counted as paid today too."
         else -> null
     }

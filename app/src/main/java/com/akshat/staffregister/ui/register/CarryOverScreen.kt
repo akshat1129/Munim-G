@@ -45,6 +45,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.akshat.staffregister.AppContainer
 import com.akshat.staffregister.core.Dates
+import com.akshat.staffregister.data.local.RegisterEntryEntity
 import com.akshat.staffregister.data.repository.DailyEntry
 import com.akshat.staffregister.domain.CarryOverRules
 import com.akshat.staffregister.domain.EntryPlace
@@ -61,6 +62,7 @@ import com.akshat.staffregister.ui.common.SectionHeading
 import com.akshat.staffregister.ui.common.SimpleFactory
 import com.akshat.staffregister.ui.common.TopAppBar
 import com.akshat.staffregister.ui.common.rememberContainer
+import com.akshat.staffregister.ui.common.rememberRetained
 import com.akshat.staffregister.ui.security.rememberOwnerCheck
 import com.akshat.staffregister.ui.settings.ReminderTimeDialog
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -123,10 +125,12 @@ class CarryOverViewModel(container: AppContainer) : ViewModel() {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CarryOverScreen(onBack: () -> Unit) {
+fun CarryOverScreen(onBack: () -> Unit, onOpenParty: (String) -> Unit, onEditBill: (String) -> Unit) {
     val container = rememberContainer()
     val context = LocalContext.current
     val vm: CarryOverViewModel = viewModel(key = "carry-over", factory = SimpleFactory { CarryOverViewModel(container) })
+    val entries: DailyPageViewModel = viewModel(key = "carry-over-edit", factory = SimpleFactory { DailyPageViewModel(container) })
+    var editing by rememberRetained<RegisterEntryEntity?>("carry-over-form") { null }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val carried by vm.carried.collectAsStateWithLifecycle()
     val reminders by container.reminderSettings.state.collectAsStateWithLifecycle()
@@ -154,6 +158,13 @@ fun CarryOverScreen(onBack: () -> Unit) {
         }
     }
     SettleHost(vm.settling, ::showUndo)
+    EntryEditor(entries, editing, onClose = { editing = null }, showUndo = ::showUndo)
+
+    fun edit(e: RegisterEntryEntity) = when (editPlace(e.type, e.billId != null)) {
+        EditPlace.BILL -> onEditBill(e.billId!!)
+        EditPlace.ACCOUNT -> onOpenParty(e.partyId!!)
+        EditPlace.HERE -> editing = e
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -232,6 +243,7 @@ fun CarryOverScreen(onBack: () -> Unit) {
                 items(rows, key = { it.entry.id }) { row ->
                     DailyRow(
                         row, fresh = false, onClick = null, modifier = Modifier.animateItem(),
+                        onEdit = { edit(row.entry) },
                         onSettle = { vm.settling.ask(row.entry.id, it) }
                     )
                 }
@@ -244,6 +256,7 @@ fun CarryOverScreen(onBack: () -> Unit) {
                     DailyRow(
                         row, fresh = false, onClick = null, modifier = Modifier.animateItem(),
                         showDate = row.entry.entryDate != state.today,
+                        onEdit = { edit(row.entry) },
                         onSettle = { vm.settling.ask(row.entry.id, it) }
                     )
                 }

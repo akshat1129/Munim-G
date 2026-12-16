@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import com.akshat.staffregister.ui.common.TextButton
 import com.akshat.staffregister.ui.common.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,11 +135,12 @@ class BillViewModel(container: AppContainer, private val billId: String) : ViewM
 /**
  * One bill, drawn as it is printed (scope 9.4 and 10.2), with Reprint, Share and Save image again.
  * A bill from the last 7 days can be edited from the menu (scope 9.5); any bill can be cancelled
- * there, and then stays in the list, struck through.
+ * there, and then stays in the list, struck through. [startEditing] opens it straight in the editor
+ * (Edit bill on the Daily Panna).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BillScreen(billId: String, onBack: () -> Unit, onOpenItems: () -> Unit = {}) {
+fun BillScreen(billId: String, onBack: () -> Unit, onOpenItems: () -> Unit = {}, startEditing: Boolean = false) {
     val context = LocalContext.current
     val container = rememberContainer()
     val vm: BillViewModel = viewModel(key = "bill-$billId", factory = SimpleFactory { BillViewModel(container, billId) })
@@ -169,6 +172,18 @@ fun BillScreen(billId: String, onBack: () -> Unit, onOpenItems: () -> Unit = {})
         say("Printing bill #${d.number}…")
         vm.reprint(d.number) { m: OutputMessage ->
             if (m.action == OutputAction.RETRY_PRINT) say(m.text, "Retry") { reprint(d) } else say(m.text)
+        }
+    }
+
+    var opened by rememberSaveable { mutableStateOf(!startEditing) }
+    LaunchedEffect(doc != null) {
+        if (doc == null || opened) return@LaunchedEffect
+        opened = true
+        if (canEdit) {
+            edits += 1
+            editSession = edits
+        } else if (!doc.cancelled) {
+            say("A bill more than 7 days old can't be edited.")
         }
     }
 

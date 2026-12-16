@@ -28,7 +28,9 @@ import com.akshat.staffregister.domain.model.PricingUnit
 import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.domain.model.RegisterEntryType.CREDIT_SALE
 import com.akshat.staffregister.domain.model.RegisterEntryType.DISCOUNT
+import com.akshat.staffregister.domain.model.RegisterEntryType.PAYMENT_MADE
 import com.akshat.staffregister.domain.model.RegisterEntryType.PAYMENT_RECEIVED
+import com.akshat.staffregister.domain.model.RegisterEntryType.PURCHASE_ON_CREDIT
 import com.akshat.staffregister.ui.register.place
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -150,7 +152,7 @@ class CarryOverTest {
 
     @Test fun aPaymentForOlderGoodsCannotBeStruckOff() = runBlocking {
         val pay = payment(10_000)
-        assertFalse(repo.settlePlan(pay, true)!!.allowed(emptySet()))
+        assertNull(repo.settlePlan(pay, true)) // a payment on its own has no Settle
         assertTrue(repo.setSettled(listOf(pay), true).isEmpty())
         val small = sale(4_000)
         assertTrue(repo.setSettled(listOf(pay, small), true).isEmpty()) // 6,000 of it would be lost
@@ -239,6 +241,27 @@ class CarryOverTest {
         // Delete and Undo put it back exactly where it was.
         repo.restoreEntries(repo.deleteEntry(sale))
         assertEquals(17_000L, balance())
+    }
+
+    @Test fun whatTheShopOwesIsNeverSettledLater() = runBlocking {
+        val gupta = repo.addParty(PartyDraft("Gupta Wholesale", PartyType.SUPPLIER, RegisterBook.MAIN, null, null))!!
+        val owed = repo.addEntry(EntryDraft(gupta, null, PURCHASE_ON_CREDIT, today, 5_000))!!
+        val paid = repo.addEntry(EntryDraft(gupta, null, PAYMENT_MADE, today, 5_000))!!
+        assertNull(repo.settlePlan(owed, true))
+        assertNull(repo.settlePlan(paid, true))
+        assertTrue(repo.setSettled(listOf(owed), true).isEmpty())
+        assertTrue(repo.setSettled(listOf(owed, paid), true).isEmpty())
+        // Nor can it slip in beside a credit sale.
+        val sale = sale(5_000)
+        assertTrue(repo.setSettled(listOf(sale, owed), true).isEmpty())
+        assertTrue(entry(sale).isWaiting && entry(owed).isWaiting)
+
+        // Paid on the spot, it is marked while it is written. The mark can come off, and Undo puts it back.
+        val spot = repo.addEntry(EntryDraft(gupta, null, PURCHASE_ON_CREDIT, today, 2_000, settledToday = true))!!
+        assertEquals(listOf(spot), repo.setSettled(listOf(spot), false))
+        assertTrue(repo.setSettled(listOf(spot), true).isEmpty())
+        assertEquals(listOf(spot), repo.setSettled(listOf(spot), true, undo = true))
+        assertBackupIsValid()
     }
 
     @Test fun aNameThatIsNotSavedIsAlwaysSettled() = runBlocking {

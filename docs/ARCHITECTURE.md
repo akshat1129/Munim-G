@@ -94,8 +94,9 @@ The app is wired by hand in `AppContainer` (no dependency injection framework), 
 - **Waiting, settled or in the register:** a new entry waits on the Daily Panna. The owner settles
   it (struck out, never in the register) or carries it over, after a fingerprint, face or screen
   lock check (`rememberOwnerCheck`). Balances, history and overdue marks count carried-over entries
-  only. A payment can be settled only against goods settled for the same party that day
-  (`CarryOverRules`), so no money disappears from an account.
+  only. Only a credit sale, or a credit or part paid bill as a whole, can be settled after it is
+  written; a payment goes with the sale it was for, up to its amount (`CarryOverRules`), so no
+  money disappears from an account.
 - **Copies on documents:** anything that a later record must not change (for example an item's
   name and price on a bill) is copied into that record.
 - **Exact quantities:** bill quantities are whole thousandths (grams, millilitres, or 1/1000 of a
