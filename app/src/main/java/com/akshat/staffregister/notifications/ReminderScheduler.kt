@@ -10,7 +10,7 @@ import com.akshat.staffregister.domain.ReminderTimes
 import java.time.ZonedDateTime
 
 /**
- * Schedules one daily alarm per reminder kind (first half, second half, backup check). Each alarm
+ * Schedules one daily alarm per reminder kind (first half, second half, backup check, carry over). Each alarm
  * is one-shot: the receiver schedules the next day's alarm every time it fires. Scheduling is
  * idempotent, so it is safe to call often.
  */

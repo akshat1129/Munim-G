@@ -66,9 +66,10 @@ object BackupValidator {
         if (entries.any { it.partyId == null && !it.settledToday }) {
             errors += "an unsettled register entry has no party"
         }
-        if (entries.any { it.settledToday && !it.type.canBeSettledToday }) {
+        if (entries.any { it.settledToday && (!it.type.canSettle || (it.partyId == null && !it.type.canBeSettledToday)) }) {
             errors += "a register entry of this type cannot be settled today"
         }
+        if (entries.any { it.settledToday && it.carriedOver }) errors += "a settled entry is also in the register"
         if (entries.any { !DATE.matches(it.entryDate) }) errors += "a register entry has an invalid date"
         if (entries.any { !signMatches(it.type, it.signedAmountPaise) }) {
             errors += "a register entry amount does not match its type"
@@ -186,7 +187,9 @@ object BackupValidator {
             sale.size == 1 && sale[0].signedAmountPaise == b.totalPaise &&
                 paid.size == (if (b.paidPaise > 0) 1 else 0) && paid.all { it.signedAmountPaise == -b.paidPaise } &&
                 entries.size == sale.size + paid.size &&
-                entries.all { it.partyId != null && it.partyId == b.partyId && it.entryDate == b.billDate && !it.settledToday }
+                entries.all { it.partyId != null && it.partyId == b.partyId && it.entryDate == b.billDate } &&
+                // Settled, waiting or in the register: always the whole bill.
+                entries.map { it.settledToday to it.carriedOver }.distinct().size == 1
         }
         if (!ok) errors += "a credit bill's register entries do not match the bill"
         return errors

@@ -30,7 +30,7 @@ fun NotificationPermissionPrompt() {
             onDismissRequest = { settings.permissionPrompted = true; show = false },
             title = { Text("Allow reminders?") },
             text = {
-                Text("The app can remind you when attendance for a half-day is still unmarked. Android needs your permission to show these notifications. You can change the reminder times in Settings.")
+                Text("The app can remind you when attendance for a half-day is still unmarked, and when the Daily Panna is still to be carried over. Android needs your permission to show these notifications. You can change the reminder times in Settings.")
             },
             confirmButton = {
                 TextButton(onClick = {

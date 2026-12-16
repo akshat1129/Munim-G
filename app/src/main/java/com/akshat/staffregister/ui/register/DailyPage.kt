@@ -74,6 +74,11 @@ import com.akshat.staffregister.ui.ledger.DeleteTransactionDialog
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.akshat.staffregister.ui.common.rememberRetained
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextDecoration
+import com.akshat.staffregister.domain.EntryPlace
+import com.akshat.staffregister.domain.model.RegisterBook
 
 /** Changed from the party's account (they need its balance), so tapping one on the daily page opens it. */
 private val ACCOUNT_ONLY = setOf(RegisterEntryType.OPENING_BALANCE, RegisterEntryType.SET_OFF, RegisterEntryType.DISCOUNT)
@@ -85,11 +90,12 @@ private sealed interface DailyForm {
 
 /**
  * The daily page (scope 6.1): a date bar, Money in / Money out for that day, the day's entries with
- * the newest at the top, and a large Add entry button. Tapping an entry opens it for editing.
+ * the newest at the top, and a large Add entry button. Each waiting entry has a Settle button, and
+ * one row above them opens the carry-over list. Tapping an entry opens it for editing.
  * Opening balances, set-offs and discounts are changed from the party's account, so tapping one opens it.
  */
 @Composable
-fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) {
+fun DailyPage(onOpenParty: (String) -> Unit, onOpenCarryOver: () -> Unit, onOpenBill: (String) -> Unit = {}) {
     val container = rememberContainer()
     val vm: DailyPageViewModel = viewModel(key = "daily-page", factory = SimpleFactory { DailyPageViewModel(container) })
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -170,6 +176,9 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
                             }
                         }
                     }
+                    if (s.waiting > 0 || (s.isToday && s.rows.isNotEmpty())) {
+                        item(key = "carry-over") { CarryOverCard(s.waiting, onOpenCarryOver) }
+                    }
                     if (s.rows.isNotEmpty()) {
                         item(key = "heading") {
                             SectionHeading(
@@ -205,7 +214,8 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
                                     form = DailyForm.Edit(e)
                                 }
                             },
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItem(),
+                            onSettle = { vm.settling.ask(row.entry.id, it) }
                         )
                     }
                 }
@@ -258,6 +268,7 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
 
     val notice by vm.notice.collectAsStateWithLifecycle()
     notice?.let { NoticeDialog(it, onDismiss = vm::clearNotice) }
+    SettleHost(vm.settling, ::showUndo)
 
     confirmDelete?.let { e ->
         val name = state.rows.firstOrNull { it.entry.id == e.id }?.name ?: e.oneOffName ?: ""
@@ -266,7 +277,7 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
                 "dated ${Dates.shortDisplay(e.entryDate)}?",
             onDismiss = { confirmDelete = null },
             onConfirm = {
-                vm.delete(e.id) { removed -> if (removed.isNotEmpty()) showUndo("Entry deleted") { vm.restore(removed) } }
+                vm.delete(e.id, settled = e.settledToday) { removed -> if (removed.isNotEmpty()) showUndo("Entry deleted") { vm.restore(removed) } }
                 confirmDelete = null
             }
         )
@@ -274,6 +285,31 @@ fun DailyPage(onOpenParty: (String) -> Unit, onOpenBill: (String) -> Unit = {}) 
 
     if (showPicker) {
         WorkDatePickerDialog(initial = state.date, onPick = { vm.setDate(it) }, onDismiss = { showPicker = false })
+    }
+}
+
+/** Opens the carry-over list, and says how much is waiting. */
+@Composable
+private fun CarryOverCard(waiting: Int, onOpen: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val tracker = rememberOriginTracker()
+    Surface(
+        onClick = { tracker.mark(); onOpen() },
+        shape = MaterialTheme.shapes.large,
+        color = if (waiting > 0) cs.secondaryContainer else cs.surfaceContainer,
+        contentColor = if (waiting > 0) cs.onSecondaryContainer else cs.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).then(tracker.modifier)
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Carry over to the register", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (waiting > 0) "${entriesText(waiting)} waiting" else "Nothing waiting",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
     }
 }
 
@@ -288,27 +324,47 @@ private fun DayTotal(label: String, paise: Long, color: Color, modifier: Modifie
 @Composable
 private fun DayTotalStyle() = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)
 
-/** One line of the daily page: name, kind (and note), amount and where it went. */
+/**
+ * One line of the daily page or the carry-over list: name, kind (and note), amount, and where the
+ * entry stands. A waiting entry has a Settle button; a settled one is struck through, and tapping
+ * its Settled tag takes the mark off ([onSettle] gets true or false). [onClick] null: not tappable.
+ */
 @Composable
-private fun DailyRow(row: DailyEntry, fresh: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DailyRow(
+    row: DailyEntry,
+    fresh: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    showDate: Boolean = false,
+    onSettle: (Boolean) -> Unit
+) {
     val e = row.entry
     val cs = MaterialTheme.colorScheme
     val lc = LocalLedgerColors.current
-    Column(modifier.fillMaxWidth().freshGlow(fresh).clickable(onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val place = row.place()
+    val settled = place == EntryPlace.SETTLED
+    val strike = if (settled) TextDecoration.LineThrough else null
+    Column(modifier.fillMaxWidth().freshGlow(fresh).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (place == EntryPlace.REGISTER) 12.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).alpha(if (settled) 0.8f else 1f)) {
+                Text(row.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textDecoration = strike)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (e.billId != null) BillMark()
                     Text(
-                    e.type.label() +
-                        // The two halves of a set-off share a name, so say which side each is.
-                        (if (e.type == RegisterEntryType.SET_OFF) row.partyType?.let { " (${it.label().lowercase()} side)" } ?: "" else "") +
-                        (e.note?.let { " · $it" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                        listOfNotNull(
+                            // The two halves of a set-off share a name, so say which side each is.
+                            e.type.label() + if (e.type == RegisterEntryType.SET_OFF) row.partyType?.let { " (${it.label().lowercase()} side)" } ?: "" else "",
+                            if (place == EntryPlace.WAITING && row.book == RegisterBook.LOCAL) "Local" else null,
+                            if (showDate) Dates.dayMonth(e.entryDate) else null,
+                            e.note
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -316,13 +372,28 @@ private fun DailyRow(row: DailyEntry, fresh: Boolean, onClick: () -> Unit, modif
                 MoneyText(
                     formatInr(abs(e.signedAmountPaise)),
                     style = MoneyStyle.copy(fontSize = 19.sp),
-                    color = when (e.type) {
-                        RegisterEntryType.PAYMENT_RECEIVED -> lc.moneyIn
-                        RegisterEntryType.PAYMENT_MADE -> lc.moneyOut
+                    textDecoration = strike,
+                    color = when {
+                        settled -> cs.onSurfaceVariant
+                        e.type == RegisterEntryType.PAYMENT_RECEIVED -> lc.moneyIn
+                        e.type == RegisterEntryType.PAYMENT_MADE -> lc.moneyOut
                         else -> cs.onSurface
                     }
                 )
-                DailyTagChip(dailyTag(e.settledToday, row.book), Modifier.padding(top = 4.dp))
+                when (place) {
+                    EntryPlace.WAITING -> Surface(
+                        onClick = { onSettle(true) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, cs.primary)
+                    ) {
+                        FitText("Settle", color = cs.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp))
+                    }
+                    EntryPlace.SETTLED ->
+                        // A name that is not saved is always settled, so its mark stays.
+                        DailyTagChip(dailyTag(true, row.book), Modifier, onClick = if (e.partyId != null) { { onSettle(false) } } else null)
+                    EntryPlace.REGISTER -> DailyTagChip(dailyTag(false, row.book), Modifier.padding(top = 4.dp))
+                }
             }
         }
         LedgerRule()
@@ -331,14 +402,16 @@ private fun DailyRow(row: DailyEntry, fresh: Boolean, onClick: () -> Unit, modif
 
 /** "Settled", "Register" or "Local": text, never colour alone. */
 @Composable
-private fun DailyTagChip(tag: String, modifier: Modifier = Modifier) {
+private fun DailyTagChip(tag: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val (bg, fg) = when (tag) {
         "Settled" -> cs.surfaceContainerHighest to cs.onSurfaceVariant
         "Local" -> cs.tertiaryContainer to cs.onTertiaryContainer
         else -> cs.secondaryContainer to cs.onSecondaryContainer
     }
-    Surface(shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier) {
+    val text: @Composable () -> Unit = {
         FitText(tag, color = fg, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
     }
+    if (onClick != null) Surface(onClick = onClick, shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier, content = text)
+    else Surface(shape = RoundedCornerShape(6.dp), color = bg, modifier = modifier, content = text)
 }

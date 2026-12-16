@@ -45,7 +45,8 @@ class SettlementRepositoryTest {
 
     @After fun tearDown() = db.close()
 
-    private suspend fun balanceOf(id: String) = repo.observeParties().first().single { it.id == id }.balancePaise
+    /** With the entries still waiting on the Daily Panna counted. */
+    private suspend fun balanceOf(id: String) = repo.observeParties().first().single { it.id == id }.expectedPaise
 
     /** Sharma with the scope's three bills: 27,000 · 12,500 · 36,000. */
     private suspend fun sharmaWithBills(): String {
@@ -129,6 +130,7 @@ class SettlementRepositoryTest {
         val mohan = repo.addParty(PartyDraft("Mohan", PartyType.CUSTOMER, RegisterBook.LOCAL, null, null))!!
         repo.addEntry(EntryDraft(ravi, null, CREDIT_SALE, "2026-12-06", r(300)))   // 4 days old: overdue
         repo.addEntry(EntryDraft(mohan, null, CREDIT_SALE, "2026-12-07", r(300)))  // 3 days old: not yet
+        repo.carryOver(repo.observeCarryOverList(today).first().map { it.entry.id })
         val entries = repo.observeEntriesInBook(RegisterBook.LOCAL).first()
         val overdue = entries.groupBy { it.partyId }.filter { (_, l) ->
             Clearing.overdueBills(l.map { e -> e.toClearingLine() }, today).isNotEmpty()

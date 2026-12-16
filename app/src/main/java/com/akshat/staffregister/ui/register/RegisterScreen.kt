@@ -33,6 +33,7 @@ fun RegisterScreen(
     onOpenParty: (String) -> Unit,
     /** Customers and suppliers (Phase S3); true opens it on the archived ones. */
     onOpenParties: (archived: Boolean) -> Unit,
+    onOpenCarryOver: () -> Unit,
     onOpenBill: (String) -> Unit,
     bottomBar: @Composable () -> Unit
 ) {
@@ -69,7 +70,7 @@ fun RegisterScreen(
         ) { page ->
             CompositionLocalProvider(LocalPageShowing provides (page == pager.currentPage)) {
                 when (page) {
-                    0 -> DailyPage(onOpenParty, onOpenBill)
+                    0 -> DailyPage(onOpenParty, onOpenCarryOver, onOpenBill)
                     1 -> PartyListPage(RegisterBook.MAIN, onOpenParty) { onOpenParties(true) }
                     else -> PartyListPage(RegisterBook.LOCAL, onOpenParty) { onOpenParties(true) }
                 }

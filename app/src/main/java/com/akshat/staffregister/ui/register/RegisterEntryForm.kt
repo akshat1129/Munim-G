@@ -176,7 +176,9 @@ fun RegisterEntryForm(
         else -> null
     }
     val canSettle = current?.canBeSettledToday == true
-    val settledNow = oneOff != null || (settled && canSettle)
+    // An entry already settled keeps its mark here, whatever its kind; the Daily Panna takes it off.
+    val keepsSettled = editing?.settledToday == true && current?.canSettle == true
+    val settledNow = oneOff != null || keepsSettled || (settled && canSettle)
     val paise = parseRupeesToPaise(amount)?.takeIf { it > 0 }
 
     // The payment preview (scope 6.2, 7.3): which bills this payment clears, and a small remainder to let go.
@@ -214,7 +216,7 @@ fun RegisterEntryForm(
             return
         }
         val error = RegisterRules.draftError(
-            party?.type, oneOff?.name, t, paise, date, Dates.today(), settledNow
+            party?.type, oneOff?.name, t, paise, date, Dates.today(), settledNow, alreadySettled = keepsSettled
         )
         if (error != null) {
             formError = error
@@ -337,7 +339,16 @@ fun RegisterEntryForm(
                             }
                         }
                     }
-                    if (canSettle) {
+                    if (editing != null && oneOff == null) {
+                        // The Daily Panna's own buttons settle an entry, so a payment for it is never left behind.
+                        if (keepsSettled) {
+                            Text(
+                                "Settled: not in the register. To take the mark off, tap Settled on the Daily Panna.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else if (canSettle) {
                         Row(
                             Modifier.fillMaxWidth().clickable(enabled = oneOff == null) { settled = !settled }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -346,7 +357,7 @@ fun RegisterEntryForm(
                                 Text("Settled today", style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     if (oneOff != null) "A name that is not saved is always settled the same day."
-                                    else "Paid at once: stays on the Daily Panna and does not change the balance.",
+                                    else "Paid at once: struck off on the Daily Panna, and never goes to the register.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -423,9 +434,10 @@ private fun previewSentence(
     settled: Boolean,
     editing: RegisterEntryEntity?
 ): String {
-    // When editing, the entry's old effect on this party's balance is taken out first.
+    // Entries still waiting on the Daily Panna count too: this is what will be owed once all is carried over.
+    // When editing, the entry's old effect is taken out first.
     val old = editing?.takeIf { it.partyId == party.id && !it.settledToday }?.signedAmountPaise ?: 0L
-    val base = party.balancePaise - old
+    val base = party.expectedPaise - old
     if (settled) return "Not added to the balance. " + balanceSentence(party.name, party.type, base, future = true)
     return balanceSentence(party.name, party.type, RegisterBalances.projected(base, type, paise), future = true)
 }
@@ -469,9 +481,9 @@ private fun PartySearch(
                     color = cs.onSurfaceVariant
                 )
             }
-            if (p.balancePaise != 0L) {
+            if (p.expectedPaise != 0L) {
                 Text(
-                    "${formatInr(abs(p.balancePaise))} ${RegisterBalances.meaning(p.type, p.balancePaise).label().lowercase()}",
+                    "${formatInr(abs(p.expectedPaise))} ${RegisterBalances.meaning(p.type, p.expectedPaise).label().lowercase()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )

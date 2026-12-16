@@ -165,12 +165,54 @@ interface RegisterDao {
 
     @Query(
         "SELECT partyId, SUM(signedAmountPaise) AS balancePaise FROM register_entries " +
-            "WHERE partyId IS NOT NULL AND settledToday = 0 GROUP BY partyId"
+            "WHERE partyId IS NOT NULL AND settledToday = 0 AND carriedOver = 1 GROUP BY partyId"
     )
     fun observePartyBalances(): Flow<List<PartyBalanceRow>>
 
-    @Query("SELECT COALESCE(SUM(signedAmountPaise), 0) FROM register_entries WHERE partyId = :partyId AND settledToday = 0")
+    /** What each party's entries still waiting on the Daily Panna would add to its balance. */
+    @Query(
+        "SELECT partyId, SUM(signedAmountPaise) AS balancePaise FROM register_entries " +
+            "WHERE partyId IS NOT NULL AND settledToday = 0 AND carriedOver = 0 GROUP BY partyId"
+    )
+    fun observePartyWaiting(): Flow<List<PartyBalanceRow>>
+
+    /** The balance in the register: carried-over entries only. */
+    @Query(
+        "SELECT COALESCE(SUM(signedAmountPaise), 0) FROM register_entries " +
+            "WHERE partyId = :partyId AND settledToday = 0 AND carriedOver = 1"
+    )
     suspend fun partyBalance(partyId: String): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(signedAmountPaise), 0) FROM register_entries " +
+            "WHERE partyId = :partyId AND settledToday = 0 AND carriedOver = 0"
+    )
+    suspend fun partyWaiting(partyId: String): Long
+
+    /** Goods less the money and discounts for them, among a party's settled entries of one day. */
+    @Query(
+        "SELECT COALESCE(SUM(signedAmountPaise), 0) FROM register_entries " +
+            "WHERE partyId = :partyId AND entryDate = :date AND settledToday = 1"
+    )
+    suspend fun settledNet(partyId: String, date: String): Long
+
+    /** How many entries are waiting on the Daily Panna, on any day. */
+    @Query("SELECT COUNT(*) FROM register_entries WHERE settledToday = 0 AND carriedOver = 0")
+    suspend fun waitingCount(): Int
+
+    @Query("SELECT COUNT(*) FROM register_entries WHERE settledToday = 0 AND carriedOver = 0")
+    fun observeWaitingCount(): Flow<Int>
+
+    /**
+     * The carry-over list: everything of [today], whatever is still waiting from other days, and
+     * what was settled on those days. In the order it was written.
+     */
+    @Query(
+        "SELECT * FROM register_entries WHERE entryDate = :today OR (settledToday = 0 AND carriedOver = 0) OR " +
+            "(settledToday = 1 AND entryDate IN (SELECT entryDate FROM register_entries WHERE settledToday = 0 AND carriedOver = 0)) " +
+            "ORDER BY entryDate ASC, createdAt ASC, rowid ASC"
+    )
+    fun observeCarryOverList(today: String): Flow<List<RegisterEntryEntity>>
 
     @Query("SELECT type FROM register_entries WHERE partyId = :partyId")
     suspend fun entryTypesFor(partyId: String): List<RegisterEntryType>
@@ -215,7 +257,7 @@ interface RegisterDao {
     suspend fun entriesPairedTo(id: String): List<RegisterEntryEntity>
 
     /**
-     * The latest entry of each active party in one book (Phase U1: the line under a party's name),
+     * The latest register entry of each active party in one book (Phase U1: the line under its name),
      * with the number of the bill that made it, if any. Latest means the last in register order.
      */
     @Query(
@@ -223,15 +265,15 @@ interface RegisterDao {
             "e.entryDate AS entryDate, b.billNumber AS billNumber " +
             "FROM register_entries e JOIN parties p ON p.id = e.partyId LEFT JOIN bills b ON b.id = e.billId " +
             "WHERE p.book = :book AND p.isArchived = 0 AND e.rowid = (" +
-            "SELECT e2.rowid FROM register_entries e2 WHERE e2.partyId = e.partyId " +
+            "SELECT e2.rowid FROM register_entries e2 WHERE e2.partyId = e.partyId AND e2.settledToday = 0 AND e2.carriedOver = 1 " +
             "ORDER BY e2.entryDate DESC, e2.createdAt DESC, e2.rowid DESC LIMIT 1)"
     )
     fun observeLatestEntries(book: RegisterBook): Flow<List<LatestEntryRow>>
 
-    /** Every entry of the active parties in one book, in register order (for the overdue check). */
+    /** Every entry in the register of the active parties in one book, in order (for the overdue check). */
     @Query(
         "SELECT e.* FROM register_entries e JOIN parties p ON p.id = e.partyId " +
-            "WHERE p.book = :book AND p.isArchived = 0 ORDER BY e.entryDate ASC, e.createdAt ASC, e.rowid ASC"
+            "WHERE p.book = :book AND p.isArchived = 0 AND e.settledToday = 0 AND e.carriedOver = 1 ORDER BY e.entryDate ASC, e.createdAt ASC, e.rowid ASC"
     )
     fun observeEntriesInBook(book: RegisterBook): Flow<List<RegisterEntryEntity>>
 

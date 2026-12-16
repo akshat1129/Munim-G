@@ -12,6 +12,7 @@ import com.akshat.staffregister.domain.model.PaymentMode
 import com.akshat.staffregister.domain.model.PricingUnit
 import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.domain.model.RegisterEntryType
+import androidx.room.ColumnInfo
 
 @Entity(tableName = "employees")
 data class EmployeeEntity(
@@ -126,7 +127,11 @@ data class PartyEntity(
 
 /**
  * One line of the daily page. Exactly one of [partyId] or [oneOffName] is set; a one-off name is
- * only allowed when the entry is [settledToday]. Settled-today entries do not change any balance.
+ * only allowed when the entry is [settledToday].
+ *
+ * Every entry is on the Daily Panna of its date. It is in the register, where it counts towards the
+ * party's balance, only when it is [carriedOver]. An entry that is neither settled nor carried over
+ * is waiting: the owner settles it or carries it over. A settled entry is never in the register.
  */
 @Entity(
     tableName = "register_entries",
@@ -159,8 +164,17 @@ data class RegisterEntryEntity(
      * read-only in the register and are removed when the bill is cancelled. A bill makes at most
      * one entry of each type (its Credit sale and, when part paid, its Payment received).
      */
-    val billId: String? = null
-)
+    val billId: String? = null,
+    /**
+     * In the register (database version 8). Entries from before this version were all in the
+     * register unless settled, which the upgrade keeps.
+     */
+    @ColumnInfo(defaultValue = "1")
+    val carriedOver: Boolean = !settledToday
+) {
+    /** On the Daily Panna only, still to be settled or carried over. */
+    val isWaiting: Boolean get() = !settledToday && !carriedOver
+}
 
 // ----- Billing lateral: the item catalogue (database version 4) -----
 

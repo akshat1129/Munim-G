@@ -57,7 +57,8 @@ class BillEditDeviceTest {
     private fun cart(rupees: Long, partyId: String = ramesh, name: String = "Ramesh Kumar") =
         Cart(BillCustomer.Party(partyId, name), listOf(line(rupees)))
 
-    private suspend fun balance(partyId: String = ramesh) = db.registerDao().partyBalance(partyId)
+    /** With the entries still waiting on the Daily Panna counted. */
+    private suspend fun balance(partyId: String = ramesh) = db.registerDao().run { partyBalance(partyId) + partyWaiting(partyId) }
     private suspend fun entries(billId: String) = db.registerDao().entriesForBill(billId)
     private suspend fun bill(id: String) = db.billDao().getBill(id)!!
 

@@ -54,7 +54,8 @@ class CreditBillTest {
     private fun cart(customer: BillCustomer = BillCustomer.Party(ramesh, "Ramesh Kumar")) =
         Cart(customer, listOf(CartLine(null, "Rice 25 kg bag", PricingUnit.PACK, "bag", 125_000, 1_000, 125_000)))
 
-    private suspend fun balance(partyId: String = ramesh) = db.registerDao().partyBalance(partyId)
+    /** With the entries still waiting on the Daily Panna counted. */
+    private suspend fun balance(partyId: String = ramesh) = db.registerDao().run { partyBalance(partyId) + partyWaiting(partyId) }
     private suspend fun entries(partyId: String = ramesh) = db.registerDao().entriesFor(partyId)
 
     @Test fun partPaidBillMakesTheSaleAndThePaymentOnTheDailyPage() = runBlocking {
@@ -111,6 +112,8 @@ class CreditBillTest {
         val mohan = register.addParty(PartyDraft("Mohan", PartyType.CUSTOMER, RegisterBook.LOCAL, null, null))!!
         val saved = bills.generate(cart(BillCustomer.Party(mohan, "Mohan")), BillPayment.Credit, day)!!
         assertEquals(RegisterBook.LOCAL, db.billDao().getBill(saved.id)!!.creditBook)
+        assertTrue(register.observeEntriesInBook(RegisterBook.LOCAL).first().isEmpty()) // not before it is carried over
+        register.carryOver(db.registerDao().entriesForBill(saved.id).map { it.id })
         assertEquals(listOf(mohan), register.observeEntriesInBook(RegisterBook.LOCAL).first().map { it.partyId })
         assertTrue(register.observeEntriesInBook(RegisterBook.MAIN).first().isEmpty())
     }

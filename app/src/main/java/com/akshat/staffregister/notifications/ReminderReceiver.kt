@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import com.akshat.staffregister.domain.CarryOverReminderLogic
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -53,9 +54,23 @@ class ReminderReceiver : BroadcastReceiver() {
                             settings.lastBackupReminderAt = now
                         }
                     }
+                    ReminderKind.CARRY_OVER -> remindToCarryOver(app)
                 }
             } finally {
                 pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        /** Sends the carry-over reminder if entries are waiting and it has not come today. */
+        suspend fun remindToCarryOver(app: StaffApp) {
+            val settings = app.container.reminderSettings
+            val today = Dates.today()
+            val waiting = app.container.database.registerDao().waitingCount()
+            val alreadySent = settings.lastNotifiedDate(ReminderKind.CARRY_OVER) == today
+            if (CarryOverReminderLogic.shouldRemind(waiting, alreadySent) && Notifications.postCarryOver(app, waiting)) {
+                settings.markNotified(ReminderKind.CARRY_OVER, today)
             }
         }
     }

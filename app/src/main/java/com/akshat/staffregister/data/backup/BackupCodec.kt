@@ -39,9 +39,11 @@ import org.json.JSONObject
  *      The field is optional, so format 4 files read exactly as before.
  *  6 - a bill carries "editedAt", the time of its latest edit. Phase B5. The field is
  *      optional, so format 5 and older files restore their bills with no edit mark.
+ *  7 - a register entry carries "carriedOver": in the register, or still waiting on the Daily
+ *      Panna. In older files every entry was in the register unless settled the same day.
  */
 object BackupCodec {
-    const val FORMAT_VERSION = 6
+    const val FORMAT_VERSION = 7
     /** Kept from the app's first name (Staff Register) so every existing backup still restores. */
     const val APP_ID = "staff-register"
 
@@ -103,7 +105,7 @@ object BackupCodec {
             // Version 1 files have no register data; it is left out, not treated as empty-and-replace.
             val parties = if (version >= 2) root.getJSONArray("parties").objects().map(::party) else emptyList()
             val registerEntries =
-                if (version >= 2) root.getJSONArray("registerEntries").objects().map(::registerEntry) else emptyList()
+                if (version >= 2) root.getJSONArray("registerEntries").objects().map { registerEntry(it, version) } else emptyList()
             // Files before version 3 have no item list; restoring them leaves the phone's list alone.
             val itemCategories =
                 if (version >= 3) root.getJSONArray("itemCategories").objects().map(::category) else emptyList()
@@ -175,7 +177,7 @@ object BackupCodec {
         .put("entryDate", e.entryDate).put("type", e.type.name).put("signedAmountPaise", e.signedAmountPaise)
         .put("settledToday", e.settledToday).putOpt("note", e.note)
         .put("createdAt", e.createdAt).put("updatedAt", e.updatedAt).putOpt("pairedEntryId", e.pairedEntryId)
-        .putOpt("billId", e.billId)
+        .putOpt("billId", e.billId).put("carriedOver", e.carriedOver)
 
     private fun categoryJson(c: ItemCategoryEntity) = JSONObject()
         .put("id", c.id).put("name", c.name).put("sortOrder", c.sortOrder)
@@ -238,13 +240,14 @@ object BackupCodec {
         linkedPartyId = o.stringOrNull("linkedPartyId")
     )
 
-    private fun registerEntry(o: JSONObject) = RegisterEntryEntity(
+    private fun registerEntry(o: JSONObject, version: Int) = RegisterEntryEntity(
         id = o.getString("id"), partyId = o.stringOrNull("partyId"), oneOffName = o.stringOrNull("oneOffName"),
         entryDate = o.getString("entryDate"), type = RegisterEntryType.valueOf(o.getString("type")),
         signedAmountPaise = o.getLong("signedAmountPaise"), settledToday = o.getBoolean("settledToday"),
         note = o.stringOrNull("note"), createdAt = o.getLong("createdAt"), updatedAt = o.getLong("updatedAt"),
         pairedEntryId = o.stringOrNull("pairedEntryId"),
-        billId = o.stringOrNull("billId")
+        billId = o.stringOrNull("billId"),
+        carriedOver = if (version >= 7) o.getBoolean("carriedOver") else !o.getBoolean("settledToday")
     )
 
     private fun category(o: JSONObject) = ItemCategoryEntity(

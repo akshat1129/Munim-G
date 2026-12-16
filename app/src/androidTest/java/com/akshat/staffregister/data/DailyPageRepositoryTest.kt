@@ -47,7 +47,8 @@ class DailyPageRepositoryTest {
 
     @After fun tearDown() = db.close()
 
-    private suspend fun balanceOf(id: String) = repo.observeParties().first().single { it.id == id }.balancePaise
+    /** With the entries still waiting on the Daily Panna counted. */
+    private suspend fun balanceOf(id: String) = repo.observeParties().first().single { it.id == id }.expectedPaise
     private suspend fun party(name: String, type: PartyType = PartyType.CUSTOMER, book: RegisterBook = RegisterBook.MAIN) =
         repo.addParty(PartyDraft(name, type, book, null, null))!!
 
@@ -242,7 +243,7 @@ class DailyPageRepositoryTest {
         val left = repo.observeParties().first().single()
         assertEquals(customer, left.id)
         assertNull(left.linkedPartyId)
-        assertEquals(r(5_000), left.balancePaise) // the set-off half on this side went too
+        assertEquals(r(5_000), left.expectedPaise) // the set-off half on this side went too
         assertEquals(listOf(CREDIT_SALE), repo.observeEntries(customer).first().map { it.type })
 
         // Undo of a set-off delete after one side is gone does nothing (never half a pair).

@@ -279,6 +279,13 @@ fun PartyRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp)
                 )
+                if (row.waitingPaise != 0L) {
+                    Text(
+                        (if (row.waitingPaise > 0) "+" else "") + formatInr(row.waitingPaise) + " waiting on the Daily Panna",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.secondary
+                    )
+                }
                 if (overdue) {
                     Text(
                         "Overdue: a sale not cleared in ${Clearing.OVERDUE_AFTER_DAYS} days",

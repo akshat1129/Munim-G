@@ -17,10 +17,10 @@ class BackupFormatV6Test {
         return s.copy(bills = s.bills.map { if (it.id == "b4") it.copy(editedAt = 90L, updatedAt = 90L) else it })
     }
 
-    @Test fun newBackupsAreVersion6AndKeepTheEditTime() {
+    @Test fun newBackupsKeepTheEditTime() {
         val original = edited()
         val json = JSONObject(BackupCodec.encode(original))
-        assertEquals(6, json.getInt("formatVersion"))
+        assertTrue(json.getInt("formatVersion") >= 6)
         val bills = json.getJSONArray("bills")
         val withEdit = (0 until bills.length()).map { bills.getJSONObject(it) }.filter { it.has("editedAt") }
         assertEquals(listOf("b4"), withEdit.map { it.getString("id") })
@@ -44,6 +44,28 @@ class BackupFormatV6Test {
         assertEquals(sampleSnapshotWithCreditBills().copy(formatVersion = 5), decoded)
         decoded.bills.forEach { assertNull(it.editedAt) }
         assertTrue(errors(decoded).isEmpty())
+    }
+
+    @Test fun version7KeepsWhatWaitsAndOlderFilesHaveEverythingInTheRegister() {
+        val s = sampleSnapshotWithRegister()
+        val waitingId = s.registerEntries.first { !it.settledToday && it.pairedEntryId == null && it.billId == null }.id
+        val waiting = s.copy(registerEntries = s.registerEntries.map { if (it.id == waitingId) it.copy(carriedOver = false) else it })
+        val json = JSONObject(BackupCodec.encode(waiting))
+        assertEquals(7, json.getInt("formatVersion"))
+        assertEquals(waiting, BackupCodec.decode(json.toString()))
+        assertTrue(errors(waiting).toString(), errors(waiting).isEmpty())
+
+        val entries = json.getJSONArray("registerEntries")
+        (0 until entries.length()).forEach { entries.getJSONObject(it).remove("carriedOver") }
+        json.put("formatVersion", 6)
+        val old = BackupCodec.decode(json.toString()).registerEntries
+        assertTrue(old.all { it.carriedOver == !it.settledToday })
+        // A newer file without the field is damaged, not guessed at.
+        json.put("formatVersion", 7)
+        assertTrue(runCatching { BackupCodec.decode(json.toString()) }.isFailure)
+        // Settled and in the register at once can only be a damaged file.
+        val broken = s.copy(registerEntries = s.registerEntries.map { if (it.settledToday) it.copy(carriedOver = true) else it })
+        assertEquals(s.registerEntries.any { it.settledToday }, errors(broken).isNotEmpty())
     }
 
     @Test fun anOddEditTimeNeverStopsARestore() {

@@ -28,7 +28,11 @@ enum class RegisterEntryType {
             OPENING_BALANCE -> 0
         }
 
-    /** Only goods given or received on credit can be marked "settled today". */
+    /** Only goods given or received on credit can be written as "settled today" from the start. */
     val canBeSettledToday: Boolean
         get() = this == CREDIT_SALE || this == PURCHASE_ON_CREDIT
+
+    /** Goods, and the money or discount that paid for them the same day, can carry the settled mark. */
+    val canSettle: Boolean
+        get() = this != OPENING_BALANCE && this != SET_OFF
 }

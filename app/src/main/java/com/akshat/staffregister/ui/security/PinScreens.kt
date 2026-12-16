@@ -350,7 +350,7 @@ fun SetPinDialog(
 
 /** Asks for the current PIN, counted towards the wrong-try pause; [onRight] runs when it is right. */
 @Composable
-private fun ConfirmPinDialog(
+internal fun ConfirmPinDialog(
     lock: PinLock,
     title: String,
     intro: String,

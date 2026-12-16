@@ -17,6 +17,9 @@ sealed interface EditBlock {
      * full: at least that much must stay on credit (Phase S2; it used to say "another customer").
      */
     data class MustStayOnCredit(val paidPaise: Long) : EditBlock
+
+    /** Its entries are struck off as settled on the Daily Panna, for the amounts the bill had then. */
+    data object Settled : EditBlock
 }
 
 /**
@@ -56,6 +59,13 @@ object BillEditRules {
         else -> null
     }
 
+    /**
+     * A bill settled on the Daily Panna may change its items, or become paid in full, but not the
+     * amounts or customer it was settled for: the difference would be in neither place.
+     */
+    fun settledBlock(sameCustomer: Boolean, sameAmounts: Boolean, onCredit: Boolean): EditBlock? =
+        if (onCredit && !(sameCustomer && sameAmounts)) EditBlock.Settled else null
+
     /** The message for a refused edit, naming the customer. */
     fun message(block: EditBlock, customerName: String): String = when (block) {
         is EditBlock.PaidMoreThanCredit ->
@@ -67,6 +77,9 @@ object BillEditRules {
         is EditBlock.MustStayOnCredit ->
             "$customerName has already paid ${formatInr(block.paidPaise)} towards this bill, " +
                 "so at least ${formatInr(block.paidPaise)} must stay on credit. Choose Credit or Part paid, or cancel the bill."
+        EditBlock.Settled ->
+            "This bill is settled on the Daily Panna. To change its amounts or customer, first tap Settled there " +
+                "to take the mark off. If it was paid in full, you can change it to Cash or UPI here."
     }
 
     /** "6 Dec, 4:40 PM": when the bill was last edited, as shown on the bill. */

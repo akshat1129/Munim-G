@@ -3,6 +3,7 @@ package com.akshat.staffregister.domain
 import com.akshat.staffregister.domain.model.PartyType
 import com.akshat.staffregister.domain.model.RegisterBook
 import com.akshat.staffregister.domain.model.RegisterEntryType
+import kotlin.math.abs
 
 /** What a party's balance means to the owner. */
 enum class PartyBalanceMeaning { TO_RECEIVE, TO_PAY, ADVANCE, SETTLED }
@@ -12,7 +13,9 @@ data class RegisterLine(
     val date: String,
     val type: RegisterEntryType,
     val signedAmountPaise: Long,
-    val settledToday: Boolean = false
+    val settledToday: Boolean = false,
+    /** Whose entry it is: goods and money settled together are counted once. Null for a one-off name. */
+    val partyId: String? = null
 )
 
 /** One row of the Register or Local list. */
@@ -26,8 +29,13 @@ data class PartySummary(
     val isArchived: Boolean,
     val balancePaise: Long,
     /** The same person's party of the other type, if linked (owner decision 20). */
-    val linkedPartyId: String? = null
-)
+    val linkedPartyId: String? = null,
+    /** What entries waiting on the Daily Panna will add to the balance once carried over. */
+    val waitingPaise: Long = 0L
+) {
+    /** The balance with the waiting entries counted: what the register will say after carrying over. */
+    val expectedPaise: Long get() = balancePaise + waitingPaise
+}
 
 /** Shop-wide totals shown above a party list. */
 data class RegisterTotals(val toReceivePaise: Long, val toPayPaise: Long)
@@ -37,8 +45,8 @@ enum class PartySort { NAME, BALANCE }
 
 /**
  * Balances in the register. Positive means money is outstanding (the customer owes the shop, or
- * the shop owes the supplier); negative means the party paid in advance. Entries marked "settled
- * today" stay on the daily page only and never change a balance. Always derived, never stored.
+ * the shop owes the supplier); negative means the party paid in advance. Only entries carried over
+ * from the Daily Panna count; settled ones never do. Always derived, never stored.
  */
 object RegisterBalances {
 
@@ -155,13 +163,15 @@ object RegisterRules {
         amountPaise: Long,
         date: String,
         today: String,
-        settledToday: Boolean
+        settledToday: Boolean,
+        /** Editing an entry that already carries the settled mark: a payment may keep it. */
+        alreadySettled: Boolean = false
     ): String? = when {
         entryType == RegisterEntryType.SET_OFF -> "A set-off is made from a linked party's account"
         partyType == null && oneOffName.isNullOrBlank() -> "Choose a party, or type a name for a deal settled today"
         partyType == null && !(settledToday && entryType.canBeSettledToday) ->
             "A name that is not saved can only be used for a sale or purchase settled today"
-        settledToday && !entryType.canBeSettledToday -> "Only a sale or purchase can be settled today"
+        settledToday && !entryType.canBeSettledToday && !(alreadySettled && entryType.canSettle) -> "Only a sale or purchase can be settled today"
         partyType != null -> entryError(partyType, entryType, amountPaise, date, today)
         else -> basicError(amountPaise, date, today)
     }
@@ -222,21 +232,23 @@ object DailyPageLogic {
      * Money in = payments received + sales settled the same day. Money out = payments made +
      * purchases settled the same day. Unsettled sales and purchases move no cash, and neither do
      * discounts, opening balances or set-offs, so none of those count.
+     *
+     * Goods and the payment for them can both be settled: that is one sum of money, so for each
+     * party the settled goods (less any discount) count once, never the goods and the payment.
      */
     fun totals(lines: List<RegisterLine>): DailyTotals {
-        var moneyIn = 0L
-        var moneyOut = 0L
-        lines.forEach { l ->
-            val amount = kotlin.math.abs(l.signedAmountPaise)
-            when (l.type) {
-                RegisterEntryType.PAYMENT_RECEIVED -> moneyIn += amount
-                RegisterEntryType.CREDIT_SALE -> if (l.settledToday) moneyIn += amount
-                RegisterEntryType.PAYMENT_MADE -> moneyOut += amount
-                RegisterEntryType.PURCHASE_ON_CREDIT -> if (l.settledToday) moneyOut += amount
-                else -> Unit
+        val (settled, open) = lines.partition { it.settledToday }
+        fun cash(goods: RegisterEntryType, money: RegisterEntryType): Long {
+            val unsettled = open.filter { it.type == money }.sumOf { abs(it.signedAmountPaise) }
+            return unsettled + settled.groupBy { it.partyId }.values.sumOf { own ->
+                fun sum(t: RegisterEntryType) = own.filter { it.type == t }.sumOf { abs(it.signedAmountPaise) }
+                if (sum(goods) == 0L) sum(money) else maxOf(sum(goods) - sum(RegisterEntryType.DISCOUNT), sum(money))
             }
         }
-        return DailyTotals(moneyIn, moneyOut)
+        return DailyTotals(
+            moneyInPaise = cash(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED),
+            moneyOutPaise = cash(RegisterEntryType.PURCHASE_ON_CREDIT, RegisterEntryType.PAYMENT_MADE)
+        )
     }
 }
 

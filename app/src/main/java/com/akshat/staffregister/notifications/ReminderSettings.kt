@@ -8,25 +8,34 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class ReminderKind { FIRST, SECOND, BACKUP }
+/** New kinds go at the end: each one's alarm is known by its place in this list. */
+enum class ReminderKind { FIRST, SECOND, BACKUP, CARRY_OVER }
 
 data class ReminderConfig(
     val enabled: Boolean,        // attendance reminders (first and second half)
     val firstMinutes: Int,
     val secondMinutes: Int,
-    val backupEnabled: Boolean   // weekly "back up your records" reminder, always at BACKUP_MINUTES
+    val backupEnabled: Boolean,  // weekly "back up your records" reminder, always at BACKUP_MINUTES
+    val carryOverEnabled: Boolean,  // entries still waiting on the Daily Panna
+    val carryOverMinutes: Int
 ) {
     fun minutesFor(kind: ReminderKind): Int = when (kind) {
         ReminderKind.FIRST -> firstMinutes
         ReminderKind.SECOND -> secondMinutes
         ReminderKind.BACKUP -> BACKUP_MINUTES
+        ReminderKind.CARRY_OVER -> carryOverMinutes
     }
 
-    fun isEnabled(kind: ReminderKind): Boolean = if (kind == ReminderKind.BACKUP) backupEnabled else enabled
+    fun isEnabled(kind: ReminderKind): Boolean = when (kind) {
+        ReminderKind.FIRST, ReminderKind.SECOND -> enabled
+        ReminderKind.BACKUP -> backupEnabled
+        ReminderKind.CARRY_OVER -> carryOverEnabled
+    }
 
     companion object {
         const val DEFAULT_FIRST = 17 * 60        // 5:00 PM
         const val DEFAULT_SECOND = 21 * 60 + 30  // 9:30 PM
+        const val DEFAULT_CARRY_OVER = 21 * 60   // 9:00 PM
         /** The backup reminder's fixed time, 8:30 PM (Phase S3: the owner no longer picks it). */
         const val BACKUP_MINUTES = 20 * 60 + 30
     }
@@ -44,7 +53,9 @@ class ReminderSettings(context: Context) {
         enabled = prefs.getBoolean("enabled", true),
         firstMinutes = prefs.getInt("first_minutes", ReminderConfig.DEFAULT_FIRST),
         secondMinutes = prefs.getInt("second_minutes", ReminderConfig.DEFAULT_SECOND),
-        backupEnabled = prefs.getBoolean("backup_enabled", true)
+        backupEnabled = prefs.getBoolean("backup_enabled", true),
+        carryOverEnabled = prefs.getBoolean("carry_over_enabled", true),
+        carryOverMinutes = prefs.getInt("carry_over_minutes", ReminderConfig.DEFAULT_CARRY_OVER)
     )
 
     fun setEnabled(enabled: Boolean) {
@@ -57,14 +68,25 @@ class ReminderSettings(context: Context) {
         _state.value = read()
     }
 
-    /** Sets an attendance reminder's time. The backup reminder's time is fixed. */
+    fun setCarryOverEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("carry_over_enabled", enabled).commit()
+        _state.value = read()
+    }
+
+    /**
+     * Sets a reminder's time. The backup reminder's time is fixed. The carry-over reminder may come
+     * again today when its new time is still ahead, even if it already came at the old one.
+     */
     fun setTime(kind: ReminderKind, minutesOfDay: Int) {
         val key = when (kind) {
             ReminderKind.FIRST -> "first_minutes"
             ReminderKind.SECOND -> "second_minutes"
+            ReminderKind.CARRY_OVER -> "carry_over_minutes"
             ReminderKind.BACKUP -> return
         }
-        prefs.edit().putInt(key, minutesOfDay).commit()
+        val edit = prefs.edit().putInt(key, minutesOfDay)
+        if (kind == ReminderKind.CARRY_OVER) edit.remove("last_${kind.name}")
+        edit.commit()
         _state.value = read()
     }
 

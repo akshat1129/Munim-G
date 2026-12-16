@@ -100,6 +100,8 @@ class LookPhaseTest {
         val line = CartLine(null, "Rice 25 kg bag", PricingUnit.PACK, "bag", 115_000, 2_000, 230_000)
         val bill = BillRepository(db).generate(Cart(BillCustomer.Party(ramesh, "Ramesh Kumar"), listOf(line)), BillPayment.Credit, day)!!
 
+        assertTrue(register.observeLatestEntries(RegisterBook.MAIN).first().isEmpty()) // nothing carried over yet
+        register.carryOver(register.observeCarryOverList(day).first().map { it.entry.id })
         val main = register.observeLatestEntries(RegisterBook.MAIN).first()
 
         assertEquals(setOf(ramesh, gupta), main.keys)
@@ -119,6 +121,7 @@ class LookPhaseTest {
         val ramesh = register.addParty(PartyDraft("Ramesh Kumar", PartyType.CUSTOMER, RegisterBook.MAIN, null, null))!!
         register.addEntry(EntryDraft(ramesh, null, RegisterEntryType.CREDIT_SALE, day, 10_000))
         register.addEntry(EntryDraft(ramesh, null, RegisterEntryType.PAYMENT_RECEIVED, day, 10_000))
+        register.carryOver(register.observeCarryOverList(day).first().map { it.entry.id })
         assertEquals(RegisterEntryType.PAYMENT_RECEIVED, register.observeLatestEntries(RegisterBook.MAIN).first().getValue(ramesh).type)
         register.setArchived(ramesh, true)
         assertFalse(register.observeLatestEntries(RegisterBook.MAIN).first().containsKey(ramesh))

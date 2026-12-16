@@ -51,13 +51,13 @@ data class PartyAccountUiState(
     val isLoading: Boolean = true,
     val party: PartyEntity? = null,
     val balancePaise: Long = 0L,
-    /** Newest first, as in the staff ledger: every entry. */
+    /** Newest first, as in the staff ledger: every entry in the register. */
     val rows: List<PartyEntryRow> = emptyList(),
+    /** Written on the Daily Panna but not carried over yet, in order: not part of the balance. */
+    val waiting: List<RegisterEntryEntity> = emptyList(),
     val filter: HistoryFilter = HistoryFilter.ALL,
     /** First and last day (inclusive) when [filter] is DATES. */
     val range: Pair<String, String>? = null,
-    /** The entries as the clearing rules see them, oldest first (for the payment preview). */
-    val clearingLines: List<ClearingLine> = emptyList(),
     val canChangeType: Boolean = true,
     val allParties: List<PartySummary> = emptyList(),
     /** This party as a summary (with its balance and link). */
@@ -65,6 +65,9 @@ data class PartyAccountUiState(
     /** The same person's other side, when linked (owner decision 20). */
     val linked: PartySummary? = null
 ) {
+    /** The balance once the waiting entries are carried over. */
+    val expectedPaise: Long get() = balancePaise + waiting.sumOf { it.signedAmountPaise }
+
     val sides: LinkedSides? get() = if (summary != null && linked != null) LinkedSides.of(summary, linked) else null
 
     /** The rows the filter lets through. Running balances stay those of the full history. */
@@ -92,12 +95,13 @@ class PartyAccountViewModel(container: AppContainer, private val partyId: String
 
     val uiState: StateFlow<PartyAccountUiState> = combine(
         repo.observeParty(partyId), repo.observeEntries(partyId), repo.observeParties(), filter, range
-    ) { party, entries, all, f, r ->
+    ) { party, everything, all, f, r ->
+        // Settled entries stay on their Daily Panna; only what was carried over is in the account.
+        val entries = everything.filter { it.carriedOver && !it.settledToday }
         val lines = entries.map { RegisterLine(it.entryDate, it.type, it.signedAmountPaise, it.settledToday) }
         val running = RegisterBalances.runningBalances(lines)
         val summary = all.firstOrNull { it.id == partyId }
-        val clearingLines = entries.map { it.toClearingLine() }
-        val clearing = Clearing.clear(clearingLines)
+        val clearing = Clearing.clear(entries.map { it.toClearingLine() })
         val typeById = entries.associate { it.id to it.type }
         val today = Dates.today()
         val local = party?.book == RegisterBook.LOCAL
@@ -114,10 +118,10 @@ class PartyAccountViewModel(container: AppContainer, private val partyId: String
                     overdueDays = if (overdue) Dates.daysBetween(e.entryDate, today) else null
                 )
             }.asReversed(),
+            waiting = everything.filter { it.isWaiting },
             filter = f,
             range = r,
-            clearingLines = clearingLines,
-            canChangeType = RegisterRules.canChangeType(entries.map { it.type }, linked = party?.linkedPartyId != null),
+            canChangeType = RegisterRules.canChangeType(everything.map { it.type }, linked = party?.linkedPartyId != null),
             allParties = all,
             summary = summary,
             linked = party?.linkedPartyId?.let { id -> all.firstOrNull { it.id == id } }

@@ -27,6 +27,7 @@ import com.akshat.staffregister.domain.model.PaymentMode
 import com.akshat.staffregister.domain.model.RegisterEntryType
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
+import com.akshat.staffregister.domain.CarryOverRules
 
 /** A generated bill: its number and id, to show "Bill #12 saved" and open it. */
 data class SavedBill(val id: String, val number: Int)
@@ -155,7 +156,8 @@ class BillRepository(private val db: StaffDatabase) {
                 fun entry(type: RegisterEntryType, amount: Long, at: Long) = RegisterEntryEntity(
                     id = UUID.randomUUID().toString(), partyId = creditParty.id, entryDate = billDate, type = type,
                     signedAmountPaise = RegisterRules.signedAmount(type, amount), note = note,
-                    createdAt = at, updatedAt = at, billId = id
+                    createdAt = at, updatedAt = at, billId = id,
+                    carriedOver = false // it waits on the Daily Panna, like any other entry
                 )
                 // The sale first, then the payment, so the account reads in that order.
                 val entries = listOfNotNull(
@@ -232,6 +234,13 @@ class BillRepository(private val db: StaffDatabase) {
                     val who = register.getParty(salePartyId)?.name ?: old.customerName ?: "The customer"
                     return@withTransaction EditResult.Blocked(block, who)
                 }
+                if (oldSale.settledToday) {
+                    BillEditRules.settledBlock(
+                        sameCustomer = creditParty?.id == salePartyId,
+                        sameAmounts = totals.totalPaise == old.totalPaise && paidPaise == old.paidPaise,
+                        onCredit = creditPaise > 0
+                    )?.let { return@withTransaction EditResult.Blocked(it, old.customerName ?: "The customer") }
+                }
             }
 
             val oldLines = dao.lines(billId)
@@ -271,7 +280,9 @@ class BillRepository(private val db: StaffDatabase) {
                         val e = RegisterEntryEntity(
                             id = UUID.randomUUID().toString(), partyId = target.id, entryDate = old.billDate, type = type,
                             signedAmountPaise = RegisterRules.signedAmount(type, amount), note = note,
-                            createdAt = at, updatedAt = at, billId = billId
+                            createdAt = at, updatedAt = at, billId = billId,
+                            // Where the bill's sale already is; a bill newly on credit waits on the Daily Panna.
+                            carriedOver = oldSale?.carriedOver ?: false
                         )
                         register.insertEntry(e)
                         db.auditDao().insert(
@@ -302,6 +313,7 @@ class BillRepository(private val db: StaffDatabase) {
             // The sale first, then the payment, so a new pair reads in that order.
             sync(oldSale, RegisterEntryType.CREDIT_SALE, totals.totalPaise, now)
             sync(oldPayment, RegisterEntryType.PAYMENT_RECEIVED, paidPaise, now + 1)
+            oldSale?.let { releaseUncoveredPayments(it, now) }
             EditResult.Saved(SavedBill(billId, old.billNumber))
         }
     }
@@ -317,7 +329,8 @@ class BillRepository(private val db: StaffDatabase) {
         dao.updateBill(bill.copy(status = BillStatus.CANCELLED, updatedAt = now))
         audit(id, "CANCELLED", describe(bill, dao.lines(id).size), null, now)
         val register = db.registerDao()
-        register.entriesForBill(id).forEach { e ->
+        val entries = register.entriesForBill(id)
+        entries.forEach { e ->
             register.deleteEntry(e.id)
             db.auditDao().insert(
                 AuditLogEntity(
@@ -327,7 +340,31 @@ class BillRepository(private val db: StaffDatabase) {
                 )
             )
         }
+        entries.firstOrNull { it.type == RegisterEntryType.CREDIT_SALE }?.let { releaseUncoveredPayments(it, now) }
         true
+    }
+
+    /**
+     * After a settled bill's [sale] is removed, payments that had been settled for it wait on the
+     * Daily Panna again, so that money is never lost from the customer's account.
+     */
+    private suspend fun releaseUncoveredPayments(sale: RegisterEntryEntity, now: Long) {
+        val partyId = sale.partyId ?: return
+        if (!sale.settledToday) return
+        val register = db.registerDao()
+        val settled = register.entriesFor(partyId).filter { it.entryDate == sale.entryDate && it.settledToday }
+        settled.filter { it.type == RegisterEntryType.PAYMENT_RECEIVED && it.billId == null }.asReversed().forEach { payment ->
+            if (CarryOverRules.netAllowed(register.settledNet(partyId, sale.entryDate))) return
+            (listOf(payment) + settled.filter { it.pairedEntryId == payment.id }).forEach { e ->
+                register.updateEntry(e.copy(settledToday = false, carriedOver = false, updatedAt = now))
+                db.auditDao().insert(
+                    AuditLogEntity(
+                        entityType = "register_entry", entityId = e.id, action = "UNSETTLED",
+                        beforeValue = describeEntry(e, null), afterValue = "the bill it paid for was removed", changedAt = now
+                    )
+                )
+            }
+        }
     }
 
     /** The cart's lines as rows of bill [billId]. An item deleted meanwhile keeps its copy, without the link. */

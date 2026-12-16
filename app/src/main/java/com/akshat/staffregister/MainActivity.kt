@@ -48,7 +48,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         val container = (application as StaffApp).container
         val fromNotification = intent?.getBooleanExtra(EXTRA_OPEN_TODAY, false) == true ||
-            intent?.getBooleanExtra(EXTRA_OPEN_BACKUP, false) == true
+            intent?.getBooleanExtra(EXTRA_OPEN_BACKUP, false) == true ||
+            intent?.getBooleanExtra(EXTRA_OPEN_CARRY_OVER, false) == true
         if (savedInstanceState == null) handleIntent(intent)
 
         // The entrance plays on every open (a tap skips it). It is left out when opened from a
@@ -136,7 +137,7 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
     }
 
-    /** Attendance reminder -> today's register. Backup reminder -> Settings (backup section). */
+    /** Attendance reminder -> today's register. Backup reminder -> Settings (backup section). Carry-over reminder -> its list. */
     private fun handleIntent(intent: Intent?) {
         val container = (application as StaffApp).container
         if (intent?.getBooleanExtra(EXTRA_OPEN_TODAY, false) == true) {
@@ -144,6 +145,9 @@ class MainActivity : FragmentActivity() {
         }
         if (intent?.getBooleanExtra(EXTRA_OPEN_BACKUP, false) == true) {
             container.openSettingsRequest.value = true
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_CARRY_OVER, false) == true) {
+            container.openCarryOverRequest.value = true
         }
     }
 
@@ -153,5 +157,6 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val EXTRA_OPEN_TODAY = "open_attendance_today"
         const val EXTRA_OPEN_BACKUP = "open_backup_settings"
+        const val EXTRA_OPEN_CARRY_OVER = "open_carry_over"
     }
 }

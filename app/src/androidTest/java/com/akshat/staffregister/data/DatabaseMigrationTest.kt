@@ -58,7 +58,7 @@ class DatabaseMigrationTest {
         return JSONObject(text).getJSONObject("database")
     }
 
-    private val currentVersion = 7
+    private val currentVersion = 8
 
     /** Creates the tables, indices and Room bookkeeping of an old [version], then the shop's records. */
     private fun createDatabase(version: Int, extra: (SQLiteDatabase) -> Unit = {}) {
@@ -335,7 +335,9 @@ class DatabaseMigrationTest {
             val saved = BillRepository(db).generate(cart, BillPayment.PartPaid(100_000, PaymentMode.CASH), "2026-12-05")!!
             assertEquals(2, saved.number)
             assertEquals(2, db.registerDao().entriesForBill(saved.id).size)
-            assertEquals(225_000L, db.registerDao().partyBalance("p1"))
+            // The old balance stays in the register; the new bill waits on the Daily Panna.
+            assertEquals(200_000L, db.registerDao().partyBalance("p1"))
+            assertEquals(25_000L, db.registerDao().partyWaiting("p1"))
             // The unique index keeps one entry of each type per bill.
             val dup = db.registerDao().entriesForBill(saved.id).first().copy(id = "dup")
             assertTrue(runCatching { db.registerDao().insertEntry(dup) }.isFailure)
@@ -383,6 +385,34 @@ class DatabaseMigrationTest {
             assertEquals(50L, db.billDao().getBill("b1")!!.editedAt)
             assertNotNull(db.registerDao().entriesForBill("b1").singleOrNull { it.signedAmountPaise == 110_000L })
             assertEquals(110_000L, db.registerDao().partyBalance("p1"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun upgradeFromVersion7KeepsTheRegisterAsItWas() = runBlocking {
+        createDatabase(7) { db ->
+            db.execSQL(
+                "INSERT INTO parties (id, name, type, book, phone, note, isArchived, createdAt, updatedAt, linkedPartyId) " +
+                    "VALUES ('p1', 'Ramesh Kumar', 'CUSTOMER', 'MAIN', NULL, NULL, 0, 1, 1, NULL)"
+            )
+            fun entry(id: String, party: String?, name: String?, type: String, paise: Long, settled: Int) = db.execSQL(
+                "INSERT INTO register_entries (id, partyId, oneOffName, entryDate, type, signedAmountPaise, settledToday, note, createdAt, updatedAt, pairedEntryId, billId) " +
+                    "VALUES (?, ?, ?, '2026-12-16', '$type', $paise, $settled, NULL, 3, 3, NULL, NULL)", arrayOf(id, party, name)
+            )
+            entry("sale", "p1", null, "CREDIT_SALE", 125_000, 0)
+            entry("paid", "p1", null, "PAYMENT_RECEIVED", -25_000, 0)
+            entry("settled", "p1", null, "CREDIT_SALE", 7_000, 1)
+            entry("walkin", null, "Walk-in", "CREDIT_SALE", 5_000, 1)
+        }
+        val db = Room.databaseBuilder(context, StaffDatabase::class.java, dbName).build()
+        try {
+            assertCurrentSchema(db)
+            val byId = db.backupDao().registerEntries().associateBy { it.id }
+            assertEquals(mapOf("sale" to true, "paid" to true, "settled" to false, "walkin" to false), byId.mapValues { it.value.carriedOver })
+            // Nothing the shop already wrote is asked to be carried over, and no balance moves.
+            assertEquals(0, db.registerDao().waitingCount())
+            assertEquals(100_000L, db.registerDao().partyBalance("p1"))
         } finally {
             db.close()
         }

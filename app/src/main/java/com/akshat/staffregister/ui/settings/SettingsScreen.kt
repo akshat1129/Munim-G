@@ -98,7 +98,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
     }
     val notificationsOn = remember(refresh) { notificationsAllowed(context) }
     val exactOn = remember(refresh) { canScheduleExact(context) }
-    val anyReminderOn = config.enabled || config.backupEnabled
+    val anyReminderOn = config.enabled || config.backupEnabled || config.carryOverEnabled
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refresh++
@@ -188,6 +188,25 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
                     headlineContent = { Text("Second half reminder") },
                     supportingContent = { Text(formatMinutes(config.secondMinutes)) }
                 )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                ListItem(
+                    headlineContent = { Text("Carry-over reminder") },
+                    supportingContent = { Text("Only sent when entries are still waiting on the Daily Panna") },
+                    trailingContent = {
+                        Switch(
+                            checked = config.carryOverEnabled,
+                            onCheckedChange = {
+                                settings.setCarryOverEnabled(it)
+                                ReminderScheduler.scheduleAll(context)
+                            }
+                        )
+                    }
+                )
+                ListItem(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = config.carryOverEnabled) { pickerFor = ReminderKind.CARRY_OVER },
+                    headlineContent = { Text("Carry-over reminder time") },
+                    supportingContent = { Text(formatMinutes(config.carryOverMinutes)) }
+                )
                 if (anyReminderOn && !notificationsOn) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     ListItem(
@@ -273,6 +292,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenInactive: () -> Unit) {
         ReminderTimeDialog(
             title = when (kind) {
                 ReminderKind.FIRST -> "First half reminder"
+                ReminderKind.CARRY_OVER -> "Carry-over reminder"
                 else -> "Second half reminder"
             },
             initialMinutes = config.minutesFor(kind),
@@ -315,7 +335,7 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderTimeDialog(
+internal fun ReminderTimeDialog(
     title: String,
     initialMinutes: Int,
     onDismiss: () -> Unit,

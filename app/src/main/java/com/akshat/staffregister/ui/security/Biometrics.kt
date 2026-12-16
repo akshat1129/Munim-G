@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
 /**
  * Fingerprint or face unlock for the PIN lock (Phase S2). Any fingerprint or face the phone itself
@@ -47,16 +48,6 @@ object Biometrics {
             onFailure(null)
             return
         }
-        val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                val quiet = errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
-                    errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
-                    errorCode == BiometricPrompt.ERROR_CANCELED
-                onFailure(if (quiet) null else errString.toString())
-            }
-        }
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .apply { subtitle?.let { setSubtitle(it) } }
@@ -65,10 +56,45 @@ object Biometrics {
             .setConfirmationRequired(false)
             .build()
         runCatching {
-            BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
+            BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), resultOf(onSuccess, onFailure)).authenticate(info)
         }.onFailure { onFailure(null) }
     }
 
+    /** Whether the phone can confirm the owner at all: by fingerprint or face, or by its own screen lock. */
+    fun canConfirmOwner(context: Context): Boolean =
+        BiometricManager.from(context).canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
+
+    /**
+     * Asks for the owner's fingerprint or face, with the phone's screen lock offered in its place.
+     * [onFailure] gets the phone's message, or null when the owner closed it.
+     */
+    fun confirmOwner(context: Context, title: String, subtitle: String, onSuccess: () -> Unit, onFailure: (String?) -> Unit) {
+        val activity = context.findActivity()
+        if (activity == null) {
+            onFailure(null)
+            return
+        }
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+            .setConfirmationRequired(false)
+            .build()
+        runCatching {
+            BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), resultOf(onSuccess, onFailure)).authenticate(info)
+        }.onFailure { onFailure("The phone could not ask for a fingerprint. Try again.") }
+    }
+
+    private fun resultOf(onSuccess: () -> Unit, onFailure: (String?) -> Unit) = object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
+
+        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+            val quiet = errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                errorCode == BiometricPrompt.ERROR_CANCELED
+            onFailure(if (quiet) null else errString.toString())
+        }
+    }
 }
 
 /**

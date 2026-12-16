@@ -49,6 +49,7 @@ import com.akshat.staffregister.ui.settings.InactiveEmployeesScreen
 import com.akshat.staffregister.ui.settings.NotificationPermissionPrompt
 import com.akshat.staffregister.ui.settings.SettingsScreen
 import com.akshat.staffregister.ui.register.ManagePartiesScreen
+import com.akshat.staffregister.ui.register.CarryOverScreen
 
 object Routes {
     const val ATTENDANCE = "attendance"
@@ -60,6 +61,7 @@ object Routes {
     const val PARTY = "party/{partyId}"
     const val PARTIES = "parties?archived={archived}"
     fun parties(archived: Boolean = false) = "parties?archived=$archived"
+    const val CARRY_OVER = "register/carry-over"
     const val ITEMS = "billing/items"
     const val BILL = "billing/bill/{billId}"
     fun party(partyId: String) = "party/$partyId"
@@ -168,6 +170,20 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
         }
     }
 
+    // The carry-over reminder opens its list, with the Register behind it for Back.
+    LaunchedEffect(Unit) {
+        container.openCarryOverRequest.collect { requested ->
+            if (requested) {
+                if (nav.currentDestination?.route != Routes.CARRY_OVER) {
+                    nav.navigateTopLevel(Routes.REGISTER)
+                    origins.origin = TransformOrigin.Center
+                    nav.navigate(Routes.CARRY_OVER) { launchSingleTop = true }
+                }
+                container.openCarryOverRequest.value = false
+            }
+        }
+    }
+
     val bottomBar: @Composable () -> Unit = {
         LedgerNavBar(labels = listOf("Attendance", "Register", "Billing")) {
             LedgerNavItem(
@@ -217,6 +233,7 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                         origins.origin = TransformOrigin.Center
                         nav.go(Routes.parties(archived))
                     },
+                    onOpenCarryOver = { nav.go(Routes.CARRY_OVER) },
                     onOpenBill = { nav.go(Routes.bill(it)) },
                     bottomBar = bottomBar
                 )
@@ -264,6 +281,9 @@ fun StaffNavHost(showPermissionPrompt: Boolean = true) {
                     onOpenParty = { nav.go(Routes.party(it)) },
                     onBack = { nav.back() }
                 )
+            }
+            composable(Routes.CARRY_OVER) {
+                CarryOverScreen(onBack = { nav.back() })
             }
             composable(Routes.ITEMS) {
                 ItemsScreen(onBack = { nav.back() })

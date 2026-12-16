@@ -67,4 +67,7 @@ class AppContainer(context: Context) {
 
     /** Asks the app to open Settings (from the backup reminder notification). */
     val openSettingsRequest = MutableStateFlow(false)
+
+    /** Asks the app to open the carry-over list (from its reminder notification). */
+    val openCarryOverRequest = MutableStateFlow(false)
 }

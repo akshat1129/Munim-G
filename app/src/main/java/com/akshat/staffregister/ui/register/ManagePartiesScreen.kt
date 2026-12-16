@@ -175,7 +175,7 @@ fun ManagePartiesScreen(startArchived: Boolean, onOpenParty: (String) -> Unit, o
                 title = { Text(p.name) },
                 text = {
                     Text(
-                        (if (p.balancePaise != 0L) balanceSentence(p.name, p.type, p.balancePaise) + "." else "Settled.") +
+                        (if (p.expectedPaise != 0L) balanceSentence(p.name, p.type, p.expectedPaise) + "." else "Settled.") +
                             if (p.isArchived) " Archived." else ""
                     )
                 },
@@ -217,7 +217,7 @@ fun ManagePartiesScreen(startArchived: Boolean, onOpenParty: (String) -> Unit, o
         is ManageDialog.Archive -> {
             val p = d.party
             ArchivePartyDialog(
-                p.name, p.type, p.book, p.balancePaise,
+                p.name, p.type, p.book, p.expectedPaise,
                 whereToUndo = "here under Archived",
                 onDismiss = { dialog = null },
                 onArchive = { vm.setArchived(p.id, true); dialog = null }

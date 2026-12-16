@@ -41,7 +41,8 @@ class RegisterRepositoryTest {
 
     @After fun tearDown() = db.close()
 
-    private suspend fun balanceOf(id: String) = repo.observeParties().first().single { it.id == id }.balancePaise
+    /** With the entries still waiting on the Daily Panna counted. */
+    private suspend fun balanceOf(id: String) = repo.observeParties().first().single { it.id == id }.expectedPaise
 
     @Test fun handWorkedExampleBalancesAndTotals() = runBlocking {
         val sharma = repo.addParty(
@@ -65,6 +66,7 @@ class RegisterRepositoryTest {
         val ravi = repo.addParty(PartyDraft("Ravi", PartyType.CUSTOMER, RegisterBook.LOCAL, null, null))!!
         repo.addEntry(ravi, RegisterEntryType.PAYMENT_RECEIVED, "2026-11-07", r(2_000), null)
 
+        repo.carryOver(listOf(sharma, gupta, ravi).flatMap { repo.observeEntries(it).first() }.map { it.id })
         assertEquals(r(22_000), balanceOf(sharma))
         assertEquals(r(4_500), balanceOf(gupta))
         assertEquals(-r(2_000), balanceOf(ravi))
@@ -106,7 +108,7 @@ class RegisterRepositoryTest {
         assertTrue(repo.updateParty(id, PartyDraft("A", PartyType.CUSTOMER, RegisterBook.MAIN, null, "moved")))
         val row = repo.observeParties().first().single()
         assertEquals(RegisterBook.MAIN, row.book)
-        assertEquals(r(700), row.balancePaise)
+        assertEquals(r(700), row.expectedPaise)
     }
 
     @Test fun editDeleteAndUndoAreAudited() = runBlocking {

@@ -94,7 +94,7 @@ fun overallSentence(netPaise: Long): String = when {
     else -> "Overall settled"
 }
 
-/** The small tag on a daily page row: where the entry went. */
+/** The small tag on a daily page row that is settled or already carried over: where it went. */
 fun dailyTag(settledToday: Boolean, book: RegisterBook?): String = when {
     settledToday -> "Settled"
     book == RegisterBook.LOCAL -> "Local"

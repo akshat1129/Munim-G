@@ -120,4 +120,5 @@ The app is built in small phases, each with its own tests:
   Settings, and screens that move on to the new day at midnight; the PIN turned into a lock for
   the whole app, locking again immediately or after 1, 5 or 15 minutes away; a list of all
   customers and suppliers; the change to return on cash bills; the weekly backup reminder fixed
-  at 8:30 PM.
+  at 8:30 PM; settling entries on the Daily Panna and carrying the rest over to the register with
+  a fingerprint, with a reminder at a time the owner chooses.

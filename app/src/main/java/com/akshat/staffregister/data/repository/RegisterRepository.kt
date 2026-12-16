@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.util.UUID
+import com.akshat.staffregister.domain.CarryOverRules
+import com.akshat.staffregister.domain.SettleItem
+import com.akshat.staffregister.domain.SettlePlan
 
 /** The editable details of a party (the form's fields). */
 data class PartyDraft(
@@ -75,20 +78,21 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
 
     /** Every party with its derived balance, archived ones included. */
     fun observeParties(): Flow<List<PartySummary>> =
-        combine(dao.observeAllParties(), dao.observePartyBalances()) { parties, balances ->
+        combine(dao.observeAllParties(), dao.observePartyBalances(), dao.observePartyWaiting()) { parties, balances, waiting ->
             val byParty = balances.associate { it.partyId to it.balancePaise }
-            parties.map { it.toSummary(byParty[it.id] ?: 0L) }
+            val waitingByParty = waiting.associate { it.partyId to it.balancePaise }
+            parties.map { it.toSummary(byParty[it.id] ?: 0L, waitingByParty[it.id] ?: 0L) }
         }
 
     fun observeParty(id: String): Flow<PartyEntity?> = dao.observeParty(id)
 
-    /** A party's entries in date order (then the order they were written). */
+    /** All of a party's entries in date order, whether in the register, waiting or settled. */
     fun observeEntries(partyId: String): Flow<List<RegisterEntryEntity>> = dao.observeEntriesFor(partyId)
 
-    /** A party's entries as the clearing rules see them, in register order (for the payment preview). */
+    /** A party's entries as the clearing rules see them, waiting ones counted (for the payment preview). */
     suspend fun clearingLines(partyId: String): List<ClearingLine> = dao.entriesFor(partyId).map { it.toClearingLine() }
 
-    /** Every entry of a book's active parties, in register order. */
+    /** Every entry in the register of a book's active parties, in order. */
     fun observeEntriesInBook(book: RegisterBook): Flow<List<RegisterEntryEntity>> = dao.observeEntriesInBook(book)
 
     /** Each active party's latest entry in one book, keyed by party. */
@@ -99,8 +103,16 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     fun observeRecentPartyIds(): Flow<List<String>> = dao.observeRecentPartyIds()
 
     /** A day of the daily page, in the order the entries were written (paper order). */
-    fun observeDay(date: String): Flow<List<DailyEntry>> =
-        combine(dao.observeEntriesOn(date), dao.observeAllParties()) { entries, parties ->
+    fun observeDay(date: String): Flow<List<DailyEntry>> = named(dao.observeEntriesOn(date))
+
+    /** The carry-over list: all of [today], and what still waits from other days (with what was settled then). */
+    fun observeCarryOverList(today: String): Flow<List<DailyEntry>> = named(dao.observeCarryOverList(today))
+
+    /** How many entries wait on the Daily Panna, on any day. */
+    fun observeWaitingCount(): Flow<Int> = dao.observeWaitingCount()
+
+    private fun named(source: Flow<List<RegisterEntryEntity>>): Flow<List<DailyEntry>> =
+        combine(source, dao.observeAllParties()) { entries, parties ->
             val byId = parties.associateBy { it.id }
             entries.map { e ->
                 val p = e.partyId?.let { byId[it] }
@@ -198,7 +210,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         val linked = party?.linkedPartyId?.let { dao.getParty(it) }
         return PartyDeletePreview(
             entries = dao.entryTypesFor(id).size,
-            balancePaise = dao.partyBalance(id),
+            balancePaise = dao.partyBalance(id) + dao.partyWaiting(id),
             linkedName = linked?.name,
             setOffs = dao.setOffPartnersOf(id).size,
             creditBills = dao.creditBillCount(id)
@@ -217,7 +229,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
             val party = dao.getParty(id) ?: return@withTransaction false
             if (dao.creditBillCount(id) > 0) return@withTransaction false
             val now = System.currentTimeMillis()
-            val balance = dao.partyBalance(id)
+            val balance = dao.partyBalance(id) + dao.partyWaiting(id)
             val entries = dao.entryTypesFor(id).size
             dao.setOffPartnersOf(id).forEach { other ->
                 dao.deleteEntry(other.id)
@@ -316,7 +328,10 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
 
     // ----- entries -----
 
-    /** Returns the new entry's id (so it can be undone), or null if the entry is not valid. */
+    /**
+     * Returns the new entry's id (so it can be undone), or null if the entry is not valid. It waits
+     * on the Daily Panna until it is settled or carried over (an opening balance is in the register at once).
+     */
     suspend fun addEntry(draft: EntryDraft): String? = db.withTransaction {
         val clean = draftChecked(draft) ?: return@withTransaction null
         val now = System.currentTimeMillis()
@@ -324,7 +339,8 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
             id = UUID.randomUUID().toString(), partyId = clean.partyId, oneOffName = clean.oneOffName,
             entryDate = clean.date, type = clean.type,
             signedAmountPaise = RegisterRules.signedAmount(clean.type, clean.amountPaise, clean.outstanding),
-            settledToday = clean.settledToday, note = clean.note, createdAt = now, updatedAt = now
+            settledToday = clean.settledToday, note = clean.note, createdAt = now, updatedAt = now,
+            carriedOver = CarryOverRules.startsInRegister(clean.type)
         )
         dao.insertEntry(entry)
         audit("register_entry", entry.id, "ADDED", null, describe(entry, partyName(entry)), now)
@@ -344,7 +360,8 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         val discount = RegisterEntryEntity(
             id = UUID.randomUUID().toString(), partyId = draft.partyId, entryDate = draft.date,
             type = RegisterEntryType.DISCOUNT, signedAmountPaise = -discountPaise,
-            note = "Let go with the payment", createdAt = now, updatedAt = now, pairedEntryId = paymentId
+            note = "Let go with the payment", createdAt = now, updatedAt = now, pairedEntryId = paymentId,
+            carriedOver = false
         )
         dao.insertEntry(discount)
         audit("register_entry", discount.id, "ADDED", null, describe(discount, partyName(discount)), now)
@@ -357,6 +374,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         if (old.type != RegisterEntryType.DISCOUNT || old.billId != null || amountPaise <= 0) return@withTransaction null
         val now = System.currentTimeMillis()
         val updated = old.copy(signedAmountPaise = -amountPaise, note = note?.trim()?.ifEmpty { null }, updatedAt = now)
+        if (!settledStaysPaired(listOf(old), listOf(updated))) return@withTransaction null
         dao.updateEntry(updated)
         audit("register_entry", id, "EDITED", describe(old, partyName(old)), describe(updated, partyName(updated)), now)
         old
@@ -375,18 +393,22 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     /**
      * Saves an edited entry: party (or one-off name), type, amount, date, "settled today" and note
      * may all change. Set-offs are edited with [updateSetOff]. Entries made by a bill cannot be
-     * edited. Returns the entry as it was before (so it can be undone), or null if refused.
+     * edited, and neither can goods settled together with a payment in a way that leaves the payment
+     * settled for nothing. An entry in the register stays there unless it becomes settled.
+     * Returns the entry as it was before (so it can be undone), or null if refused.
      */
     suspend fun updateEntry(id: String, draft: EntryDraft): RegisterEntryEntity? = db.withTransaction {
         val old = dao.getEntry(id) ?: return@withTransaction null
         if (old.type == RegisterEntryType.SET_OFF || old.billId != null) return@withTransaction null
-        val clean = draftChecked(draft) ?: return@withTransaction null
+        val clean = draftChecked(draft, alreadySettled = old.settledToday) ?: return@withTransaction null
         val now = System.currentTimeMillis()
         val updated = old.copy(
             partyId = clean.partyId, oneOffName = clean.oneOffName, type = clean.type, entryDate = clean.date,
             signedAmountPaise = RegisterRules.signedAmount(clean.type, clean.amountPaise, clean.outstanding),
-            settledToday = clean.settledToday, note = clean.note, updatedAt = now
+            settledToday = clean.settledToday, note = clean.note, updatedAt = now,
+            carriedOver = !clean.settledToday && (old.carriedOver || CarryOverRules.startsInRegister(clean.type))
         )
+        if (!settledStaysPaired(listOf(old), listOf(updated))) return@withTransaction null
         dao.updateEntry(updated)
         audit("register_entry", id, "EDITED", describe(old, partyName(old)), describe(updated, partyName(updated)), now)
         discountsFollow(updated, now)
@@ -394,14 +416,17 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     }
 
     /**
-     * A discount let go with a payment follows the payment's date and party. If the entry is no
-     * longer a payment, the discount stands alone (still counted, no longer joined).
+     * A discount let go with a payment follows the payment's date and party, and is settled or
+     * carried over with it. If the entry is no longer a payment, the discount stands alone (still counted, no longer joined).
      */
     private suspend fun discountsFollow(payment: RegisterEntryEntity, now: Long) {
         val stillPayment = payment.type == RegisterEntryType.PAYMENT_RECEIVED || payment.type == RegisterEntryType.PAYMENT_MADE
         dao.entriesPairedTo(payment.id).filter { it.type == RegisterEntryType.DISCOUNT }.forEach { d ->
-            val moved = if (stillPayment && payment.partyId != null && !payment.settledToday) {
-                d.copy(entryDate = payment.entryDate, partyId = payment.partyId)
+            val moved = if (stillPayment && payment.partyId != null) {
+                d.copy(
+                    entryDate = payment.entryDate, partyId = payment.partyId,
+                    settledToday = payment.settledToday, carriedOver = payment.carriedOver
+                )
             } else {
                 d.copy(pairedEntryId = null)
             }
@@ -423,7 +448,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     ): RegisterEntryEntity? {
         val old = dao.getEntry(id) ?: return null
         return updateEntry(
-            id, EntryDraft(old.partyId, old.oneOffName, type, date, amountPaise, old.settledToday && type.canBeSettledToday, note, outstanding)
+            id, EntryDraft(old.partyId, old.oneOffName, type, date, amountPaise, old.settledToday && type.canSettle, note, outstanding)
         )
     }
 
@@ -434,8 +459,10 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     suspend fun revertEntries(previous: List<RegisterEntryEntity>) {
         db.withTransaction {
             val now = System.currentTimeMillis()
-            previous.forEach { p ->
-                val current = dao.getEntry(p.id) ?: return@forEach
+            previous.forEach { before ->
+                val current = dao.getEntry(before.id) ?: return@forEach
+                // If it was carried over meanwhile it stays in the register.
+                val p = before.copy(carriedOver = before.carriedOver || (current.carriedOver && !before.settledToday))
                 dao.updateEntry(p.copy(updatedAt = now))
                 audit("register_entry", p.id, "REVERTED", describe(current, null), describe(p, null), now)
                 discountsFollow(p, now)
@@ -446,7 +473,8 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     /**
      * Deletes an entry; for a set-off, both halves; for a payment, the discount let go with it.
      * Returns what was deleted (so it can be restored), or an empty list if nothing was deleted.
-     * Entries made by a bill are never deleted here: cancelling the bill removes them.
+     * Entries made by a bill are never deleted here: cancelling the bill removes them. Goods settled
+     * together with a payment are refused too, while the payment is still settled for them.
      */
     suspend fun deleteEntry(id: String): List<RegisterEntryEntity> = db.withTransaction {
         val old = dao.getEntry(id) ?: return@withTransaction emptyList()
@@ -455,6 +483,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         val partner = if (old.type == RegisterEntryType.SET_OFF) old.pairedEntryId?.let { dao.getEntry(it) } else null
         val discounts = dao.entriesPairedTo(id).filter { it.type == RegisterEntryType.DISCOUNT }
         val all = listOfNotNull(old, partner) + discounts
+        if (!settledStaysPaired(all, emptyList())) return@withTransaction emptyList()
         val now = System.currentTimeMillis()
         all.forEach { e ->
             val name = partyName(e)
@@ -481,13 +510,116 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         }
     }
 
+    // ----- settling on the Daily Panna, and carrying over to the register -----
+
+    /**
+     * What settling entry [id] (or, with [settle] false, taking its mark off) would involve: the sum
+     * it stands for and the party's entries that can go with it. Null when it is not possible: the
+     * entry is gone, already in the register, already so, or a one-off name (always settled).
+     */
+    suspend fun settlePlan(id: String, settle: Boolean): SettlePlan? = db.withTransaction {
+        val e = dao.getEntry(id) ?: return@withTransaction null
+        val partyId = e.partyId ?: return@withTransaction null
+        fun changeable(x: RegisterEntryEntity) = if (settle) x.isWaiting && x.type.canSettle else x.settledToday
+        if (!changeable(e)) return@withTransaction null
+        suspend fun item(h: RegisterEntryEntity) =
+            SettleItem(h.id, h.type, group(h).sumOf { it.signedAmountPaise }, h.entryDate, h.note)
+        val head = headOf(e)
+        val others = dao.entriesFor(partyId).filter { it.entryDate == e.entryDate && changeable(it) }
+            .map { headOf(it) }.distinctBy { it.id }
+            .filter { it.id != head.id && CarryOverRules.isGoods(it.type) != CarryOverRules.isGoods(head.type) }
+        SettlePlan(
+            item = item(head), name = partyName(head) ?: "", settle = settle,
+            partners = others.map { item(it) }, settledNetPaise = dao.settledNet(partyId, e.entryDate)
+        )
+    }
+
+    /**
+     * Marks entries settled (struck off the Daily Panna, never in the register) or takes the mark
+     * off, so they wait again. A bill's entries, and a payment with its discount, always change
+     * together. All or nothing: returns the ids changed, or an empty list when any of them cannot
+     * change or a payment would be settled without goods to cover it.
+     */
+    suspend fun setSettled(ids: Collection<String>, settled: Boolean): List<String> = db.withTransaction {
+        val chosen = ids.map { dao.getEntry(it) ?: return@withTransaction emptyList() }
+        val all = chosen.flatMap { group(headOf(it)) }.distinctBy { it.id }
+        val ok = all.all { it.partyId != null && if (settled) it.isWaiting && it.type.canSettle else it.settledToday }
+        if (!ok) return@withTransaction emptyList()
+        val now = System.currentTimeMillis()
+        val changed = all.map { it.copy(settledToday = settled, carriedOver = false, updatedAt = now) }
+        if (!settledStaysPaired(all, changed)) return@withTransaction emptyList()
+        changed.forEachIndexed { i, e ->
+            dao.updateEntry(e)
+            val name = partyName(e)
+            audit("register_entry", e.id, if (settled) "SETTLED" else "UNSETTLED", describe(all[i], name), describe(e, name), now)
+        }
+        changed.map { it.id }
+    }
+
+    /**
+     * Carries waiting entries over to the register, all in one transaction: from then on they count
+     * in the party's balance and history. Anything settled, already carried over or gone meanwhile
+     * is left out, so pressing twice does nothing more. Returns the ids carried over (for Undo).
+     */
+    suspend fun carryOver(ids: Collection<String>): List<String> = db.withTransaction {
+        val all = ids.mapNotNull { dao.getEntry(it) }.flatMap { group(headOf(it)) }.distinctBy { it.id }
+            .filter { it.isWaiting && it.partyId != null }
+        moveAll(all, carriedOver = true, action = "CARRIED_OVER")
+    }
+
+    /** Undo of a carry over: the entries wait on the Daily Panna again. Returns the ids put back. */
+    suspend fun undoCarryOver(ids: Collection<String>): List<String> = db.withTransaction {
+        val all = ids.mapNotNull { dao.getEntry(it) }
+            .filter { it.carriedOver && !it.settledToday && !CarryOverRules.startsInRegister(it.type) }
+        moveAll(all, carriedOver = false, action = "CARRY_OVER_UNDONE")
+    }
+
+    private suspend fun moveAll(entries: List<RegisterEntryEntity>, carriedOver: Boolean, action: String): List<String> {
+        val now = System.currentTimeMillis()
+        entries.forEach { e ->
+            val moved = e.copy(carriedOver = carriedOver, updatedAt = now)
+            dao.updateEntry(moved)
+            val name = partyName(e)
+            audit("register_entry", e.id, action, describe(e, name), describe(moved, name), now)
+        }
+        return entries.map { it.id }
+    }
+
+    /** The entry that stands for [e]: the payment for a discount let go with it, the sale for a bill's payment. */
+    private suspend fun headOf(e: RegisterEntryEntity): RegisterEntryEntity = when {
+        e.billId != null -> dao.entriesForBill(e.billId).firstOrNull { it.type == RegisterEntryType.CREDIT_SALE } ?: e
+        e.type == RegisterEntryType.DISCOUNT -> e.pairedEntryId?.let { dao.getEntry(it) } ?: e
+        else -> e
+    }
+
+    /** [head] with the entries that always go with it. */
+    private suspend fun group(head: RegisterEntryEntity): List<RegisterEntryEntity> =
+        if (head.billId != null) dao.entriesForBill(head.billId)
+        else listOf(head) + dao.entriesPairedTo(head.id).filter { it.type == RegisterEntryType.DISCOUNT }
+
+    /**
+     * Whether, once [before] become [after], every party's settled money of a day is still covered by
+     * goods settled that day. Only a change that makes it worse is refused.
+     */
+    private suspend fun settledStaysPaired(before: List<RegisterEntryEntity>, after: List<RegisterEntryEntity>): Boolean {
+        val change = HashMap<Pair<String, String>, Long>()
+        fun add(e: RegisterEntryEntity, sign: Int) {
+            if (e.settledToday && e.partyId != null) change.merge(e.partyId to e.entryDate, sign * e.signedAmountPaise, Long::plus)
+        }
+        before.forEach { add(it, -1) }
+        after.forEach { add(it, 1) }
+        return change.all { (key, delta) ->
+            delta >= 0 || CarryOverRules.netAllowed(dao.settledNet(key.first, key.second) + delta)
+        }
+    }
+
     // ----- helpers -----
 
     /** The draft with a cleaned name and note, or null if it breaks a rule or its party is missing. */
-    private suspend fun draftChecked(d: EntryDraft): EntryDraft? {
+    private suspend fun draftChecked(d: EntryDraft, alreadySettled: Boolean = false): EntryDraft? {
         val party = d.partyId?.let { dao.getParty(it) ?: return null }
         val oneOff = if (party != null) null else d.oneOffName?.trim()?.replace(Regex("\\s+"), " ")?.ifEmpty { null }
-        val error = RegisterRules.draftError(party?.type, oneOff, d.type, d.amountPaise, d.date, today(), d.settledToday)
+        val error = RegisterRules.draftError(party?.type, oneOff, d.type, d.amountPaise, d.date, today(), d.settledToday, alreadySettled)
         if (error != null) return null
         return d.copy(oneOffName = oneOff, note = d.note?.trim()?.ifEmpty { null })
     }
@@ -502,15 +634,15 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
 
     private fun PartyEntity.toDraft() = PartyDraft(name, type, book, phone, note)
 
-    private fun PartyEntity.toSummary(balance: Long) =
-        PartySummary(id, name, type, book, phone, note, isArchived, balance, linkedPartyId)
+    private fun PartyEntity.toSummary(balance: Long, waiting: Long = 0L) =
+        PartySummary(id, name, type, book, phone, note, isArchived, balance, linkedPartyId, waiting)
 
     private fun describe(d: PartyDraft): String =
         "${d.name} ${d.type.name} ${d.book.name}" + (d.phone?.let { " phone=$it" } ?: "") + (d.note?.let { " note=$it" } ?: "")
 
     private fun describe(e: RegisterEntryEntity, partyName: String?): String =
         "${e.type.name} ${e.entryDate} ${formatInr(e.signedAmountPaise)}" +
-            (if (e.settledToday) " settled-today" else "") +
+            (if (e.settledToday) " settled-today" else if (e.isWaiting) " waiting" else "") +
             (e.note?.let { " note=$it" } ?: "") +
             " party=${partyName ?: e.oneOffName ?: e.partyId}" +
             (e.pairedEntryId?.let { " pair=$it" } ?: "") +

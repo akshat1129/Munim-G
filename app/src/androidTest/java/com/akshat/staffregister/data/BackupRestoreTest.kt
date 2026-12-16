@@ -239,10 +239,10 @@ class BackupRestoreTest {
         val linked = dao.registerEntries().filter { it.billId == credit.id }
         assertEquals(listOf(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED), linked.sortedBy { it.createdAt }.map { it.type })
         assertEquals(BillStatus.ACTIVE, dao.bills().single { it.id == credit.id }.status)
-        assertEquals(2_700_000L + 2_000L, db.registerDao().partyBalance("p1"))
+        assertEquals(2_700_000L + 2_000L, db.registerDao().run { partyBalance("p1") + partyWaiting("p1") })
         // Cancelling after the restore still removes them.
         assertTrue(bills.cancel(credit.id))
-        assertEquals(2_700_000L, db.registerDao().partyBalance("p1"))
+        assertEquals(2_700_000L, db.registerDao().run { partyBalance("p1") + partyWaiting("p1") })
     }
 
     /** Phase B5: an edited bill keeps its edit time and its changed entries through a backup and restore. */
@@ -255,7 +255,7 @@ class BackupRestoreTest {
         val edit = bills.edit(credit.id, cart, com.akshat.staffregister.domain.BillPayment.Credit, "2026-12-06", now = 777)
         assertTrue(edit is com.akshat.staffregister.data.repository.EditResult.Saved)
         val text = com.akshat.staffregister.data.backup.BackupCodec.encode(repo.createSnapshot())
-        assertEquals(6, org.json.JSONObject(text).getInt("formatVersion"))
+        assertEquals(7, org.json.JSONObject(text).getInt("formatVersion"))
         // Changed again after the backup: paid in cash, so the entries go.
         bills.edit(credit.id, cart, com.akshat.staffregister.domain.BillPayment.Full(PaymentMode.CASH), "2026-12-06", now = 888)
         assertTrue(db.registerDao().entriesForBill(credit.id).isEmpty())
@@ -266,7 +266,7 @@ class BackupRestoreTest {
         assertEquals(777L, bill.editedAt)
         assertEquals(0L, bill.paidPaise)
         assertEquals(listOf(RegisterEntryType.CREDIT_SALE), dao.registerEntries().filter { it.billId == credit.id }.map { it.type })
-        assertEquals(2_700_000L + bill.totalPaise, db.registerDao().partyBalance("p1"))
+        assertEquals(2_700_000L + bill.totalPaise, db.registerDao().run { partyBalance("p1") + partyWaiting("p1") })
     }
 
     @Test fun anOlderFileKeepsTheCreditEntriesOfTheBillsItKeeps() = runBlocking {
@@ -278,7 +278,7 @@ class BackupRestoreTest {
         repo.restore(attendanceSnapshot(version = 3).copy(parties = listOf(party), registerEntries = listOf(entry), itemCategories = listOf(category), items = listOf(rice)))
         val dao = db.backupDao()
         assertEquals(listOf(credit.id), dao.registerEntries().mapNotNull { it.billId })
-        assertEquals(2_700_000L + 12_000L, db.registerDao().partyBalance("p1"))
+        assertEquals(2_700_000L + 12_000L, db.registerDao().run { partyBalance("p1") + partyWaiting("p1") })
         // And the phone's next backup still passes its checks.
         assertTrue(com.akshat.staffregister.data.backup.BackupValidator.structuralErrors(repo.createSnapshot()).isEmpty())
     }
@@ -311,8 +311,8 @@ class BackupRestoreTest {
         val dao = db.registerDao()
         assertEquals(supplier, dao.getParty(customer)!!.linkedPartyId)
         assertEquals(customer, dao.getParty(supplier)!!.linkedPartyId)
-        assertEquals(200_000L, dao.partyBalance(customer))
-        assertEquals(0L, dao.partyBalance(supplier))
+        assertEquals(200_000L, dao.run { partyBalance(customer) + partyWaiting(customer) })
+        assertEquals(0L, dao.run { partyBalance(supplier) + partyWaiting(supplier) })
         // The restored pair still deletes as one.
         val setOff = db.backupDao().registerEntries().first { it.type == RegisterEntryType.SET_OFF }
         assertEquals(2, register.deleteEntry(setOff.id).size)

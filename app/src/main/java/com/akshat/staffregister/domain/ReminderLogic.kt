@@ -24,6 +24,17 @@ object ReminderDecision {
         unmarkedCount > 0 && !alreadyNotifiedToday
 }
 
+object CarryOverReminderLogic {
+    /** Once a day, and only while something is waiting on the Daily Panna. */
+    fun shouldRemind(waiting: Int, alreadyNotifiedToday: Boolean): Boolean = waiting > 0 && !alreadyNotifiedToday
+
+    /** Whether today's time has already passed, e.g. while the phone was off. */
+    fun timePassed(nowMinutes: Int, reminderMinutes: Int): Boolean = nowMinutes >= reminderMinutes
+
+    fun text(waiting: Int): String =
+        (if (waiting == 1) "1 entry is" else "$waiting entries are") + " still waiting. Tap to settle or carry over to the register."
+}
+
 object BackupReminderLogic {
     private const val HOUR_MS = 3_600_000L
     private const val DAY_MS = 24 * HOUR_MS

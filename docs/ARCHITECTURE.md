@@ -43,7 +43,7 @@ backups (local and on Drive) unrecognised, so they stay as they are.
 | `data/backup` | Backup snapshot, JSON codec, validator, restore, and the Drive backup manager. |
 | `sync` | Google sign-in, Drive REST calls and the background backup worker. |
 | `security` | The optional app lock: one PIN for the whole app, kept as a salted hash; pauses that grow after 5 wrong tries (30 s, 1 min, 5 min, then 15 min) and are saved so a restart does not reset them; locking again after the owner's chosen time away (immediately by default, or 1, 5 or 15 minutes), but not when the app itself opened the share sheet, the file picker or Google sign-in; and optional fingerprint or face unlock (`ui/security/Biometrics.kt`, `BIOMETRIC_WEAK`). The lock screen (`AppLock`) is a full-screen window over everything, so the app underneath keeps any half-typed form. |
-| `notifications` | Attendance reminders (times set by the owner), the weekly backup reminder (fixed at 8:30 PM, only when there has been no backup for 7 days), and rescheduling them after a reboot. |
+| `notifications` | Attendance reminders (times set by the owner), the weekly backup reminder (fixed at 8:30 PM, only when there has been no backup for 7 days), the carry-over reminder (at the owner's time, only when entries are waiting), and rescheduling them after a reboot. |
 | `ui/...` | One package per area: `attendance`, `ledger`, `register`, `billing`, `settings`, `security`, `splash`; plus `common` (shared components), `navigation` and `theme`. |
 
 The app is wired by hand in `AppContainer` (no dependency injection framework), created once in
@@ -91,6 +91,11 @@ The app is wired by hand in `AppContainer` (no dependency injection framework), 
 - **Dates** are local `YYYY-MM-DD` strings; timestamps are separate `Long` millisecond fields.
 - **Derived, not stored:** balances, totals, clearing marks and overdue flags are calculated from
   entries every time.
+- **Waiting, settled or in the register:** a new entry waits on the Daily Panna. The owner settles
+  it (struck out, never in the register) or carries it over, after a fingerprint, face or screen
+  lock check (`rememberOwnerCheck`). Balances, history and overdue marks count carried-over entries
+  only. A payment can be settled only against goods settled for the same party that day
+  (`CarryOverRules`), so no money disappears from an account.
 - **Copies on documents:** anything that a later record must not change (for example an item's
   name and price on a bill) is copied into that record.
 - **Exact quantities:** bill quantities are whole thousandths (grams, millilitres, or 1/1000 of a
@@ -116,6 +121,7 @@ from its exported schema, filling it with records, and opening it with the curre
 | 5 | Bills and bill lines |
 | 6 | The bill a register entry came from (credit and part-paid bills) |
 | 7 | The time a bill was last edited |
+| 8 | Whether a register entry has been carried over from the Daily Panna |
 
 ## Backup format
 
@@ -129,6 +135,7 @@ A backup is one JSON file with a format version and record counts for every tabl
 | 4 | Adds bills |
 | 5 | Register entries carry the bill they came from |
 | 6 | Bills carry the time they were last edited |
+| 7 | Register entries say whether they have been carried over |
 
 Older formats always restore. A file only replaces the parts it holds: restoring an older file
 leaves the newer parts on the phone (and their audit rows) as they are. Every file is validated

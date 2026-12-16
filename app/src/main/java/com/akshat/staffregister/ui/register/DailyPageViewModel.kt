@@ -34,7 +34,9 @@ data class DailyPageUiState(
     val totals: DailyTotals = DailyTotals(0, 0),
     /** Every party with its balance, for the entry form's search and preview. */
     val parties: List<PartySummary> = emptyList(),
-    val recentIds: List<String> = emptyList()
+    val recentIds: List<String> = emptyList(),
+    /** Entries waiting on the Daily Panna, on any day, to be settled or carried over. */
+    val waiting: Int = 0
 )
 
 /** The daily page: one date at a time, its entries and its Money in / Money out. */
@@ -51,17 +53,22 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
 
     private val day = date.flatMapLatest { d -> repo.observeDay(d).map { d to it } }
 
-    val uiState: StateFlow<DailyPageUiState> = combine(day, repo.observeParties(), repo.observeRecentPartyIds()) { (d, rows), parties, recent ->
+    val uiState: StateFlow<DailyPageUiState> = combine(
+        day, repo.observeParties(), repo.observeRecentPartyIds(), repo.observeWaitingCount()
+    ) { (d, rows), parties, recent, waiting ->
         DailyPageUiState(
             isLoading = false,
             date = d,
             isToday = d >= Dates.today(),
             rows = rows.asReversed(),
-            totals = DailyPageLogic.totals(rows.map { RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday) }),
+            totals = DailyPageLogic.totals(rows.map { RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday, it.entry.partyId) }),
             parties = parties,
-            recentIds = recent
+            recentIds = recent,
+            waiting = waiting
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DailyPageUiState())
+
+    val settling = SettleController(repo, viewModelScope)
 
     var lastChoiceMoney: Boolean
         get() = settings.lastChoiceMoney
@@ -88,15 +95,24 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
     suspend fun clearingLines(partyId: String): List<ClearingLine> = repo.clearingLines(partyId)
 
     fun update(id: String, draft: EntryDraft, onSaved: (RegisterEntryEntity?) -> Unit = {}) {
-        viewModelScope.launch { onSaved(repo.updateEntry(id, draft)) }
+        viewModelScope.launch {
+            val previous = repo.updateEntry(id, draft)
+            if (previous == null && draft.settledToday) _notice.value = SETTLED_TOGETHER_NOTICE
+            onSaved(previous)
+        }
     }
 
     fun revert(previous: RegisterEntryEntity) {
         viewModelScope.launch { repo.revertEntry(previous) }
     }
 
-    fun delete(id: String, onDeleted: (List<RegisterEntryEntity>) -> Unit = {}) {
-        viewModelScope.launch { onDeleted(repo.deleteEntry(id)) }
+    /** [settled] goods may be refused, while a payment is settled together with them. */
+    fun delete(id: String, settled: Boolean = false, onDeleted: (List<RegisterEntryEntity>) -> Unit = {}) {
+        viewModelScope.launch {
+            val removed = repo.deleteEntry(id)
+            if (removed.isEmpty() && settled) _notice.value = SETTLED_TOGETHER_NOTICE
+            onDeleted(removed)
+        }
     }
 
     fun restore(entries: List<RegisterEntryEntity>) {

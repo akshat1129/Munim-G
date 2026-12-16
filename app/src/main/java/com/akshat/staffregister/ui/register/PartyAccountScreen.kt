@@ -230,6 +230,15 @@ fun PartyAccountScreen(
                     }
                 }
             }
+            if (state.waiting.isNotEmpty()) {
+                item(key = "waiting") {
+                    WaitingCard(
+                        state.waiting,
+                        after = balanceSentence(party.name, party.type, state.expectedPaise, future = true),
+                        onClick = { e -> e.billId?.let(onOpenBill) ?: run { actionEntry = e } }
+                    )
+                }
+            }
             val sides = state.sides
             val linked = state.linked
             if (sides != null && linked != null) {
@@ -334,7 +343,7 @@ fun PartyAccountScreen(
                 onDismiss = { formMode = null },
                 onSubmit = { draft, _, discount ->
                     if (editing == null) {
-                        val message = "${formatInr(draft.amountPaise)} ${draft.type.label().lowercase()} recorded" +
+                        val message = "${formatInr(draft.amountPaise)} ${draft.type.label().lowercase()} written on the Daily Panna" +
                             if (discount > 0) " with ${formatInr(discount)} discount" else ""
                         val onSaved: (String?) -> Unit = { id -> if (id != null) showUndo(message) { vm.deleteEntry(id) } }
                         if (discount > 0) vm.addPaymentWithDiscount(draft, discount, onSaved) else vm.addDraft(draft, onSaved)
@@ -398,9 +407,10 @@ fun PartyAccountScreen(
     val toDelete = deleteEntry
     if (toDelete != null && party != null) {
         // A payment's discount goes with it, so the balance afterwards adds both back.
-        val discountWith = state.rows.filter { it.entry.type == RegisterEntryType.DISCOUNT && it.entry.pairedEntryId == toDelete.id }
-            .sumOf { abs(it.entry.signedAmountPaise) }
-        val after = state.balancePaise - (if (toDelete.settledToday) 0L else toDelete.signedAmountPaise) + discountWith
+        val discountWith = (state.rows.map { it.entry } + state.waiting)
+            .filter { it.type == RegisterEntryType.DISCOUNT && it.pairedEntryId == toDelete.id }
+            .sumOf { abs(it.signedAmountPaise) }
+        val after = state.expectedPaise - (if (toDelete.settledToday) 0L else toDelete.signedAmountPaise) + discountWith
         val bothSides = when {
             toDelete.type == RegisterEntryType.SET_OFF -> " It is removed from both sides."
             discountWith > 0 -> " The ${formatInr(discountWith)} discount let go with it is deleted too."
@@ -421,7 +431,7 @@ fun PartyAccountScreen(
         DiscountDialog(
             amountPaise = abs(d.signedAmountPaise),
             note = d.note,
-            paymentDate = d.pairedEntryId?.let { pid -> state.rows.firstOrNull { it.entry.id == pid }?.entry?.entryDate },
+            paymentDate = d.pairedEntryId?.let { pid -> (state.rows.map { it.entry } + state.waiting).firstOrNull { it.id == pid }?.entryDate },
             onDismiss = { editDiscount = null },
             onDelete = { editDiscount = null; deleteEntry = d },
             onSubmit = { amount, note ->
@@ -452,7 +462,7 @@ fun PartyAccountScreen(
 
     if (showArchive && party != null) {
         ArchivePartyDialog(
-            party.name, party.type, party.book, state.balancePaise,
+            party.name, party.type, party.book, state.expectedPaise,
             whereToUndo = "from \"Archived parties\" at the bottom of the list, or from Customers and suppliers",
             onDismiss = { showArchive = false },
             onArchive = { vm.setArchived(true); showArchive = false; onBack() }
@@ -589,6 +599,41 @@ fun PartyAccountScreen(
     }
 }
 
+/** What is written on the Daily Panna for this party but not carried over yet, and what it will change. */
+@Composable
+private fun WaitingCard(entries: List<RegisterEntryEntity>, after: String, onClick: (RegisterEntryEntity) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = cs.secondaryContainer,
+        contentColor = cs.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Text("On the Daily Panna, not carried over yet", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+            entries.forEach { e ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onClick(e) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (e.billId != null) BillMark()
+                    Text(
+                        e.type.label() + " · " + Dates.dayMonth(e.entryDate) + (e.note?.let { " · $it" } ?: ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MoneyText(
+                        (if (e.signedAmountPaise > 0) "+" else "") + formatInr(e.signedAmountPaise),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                }
+            }
+            Text("Once carried over: $after.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+    }
+}
+
 /**
  * One history line: what, when, the amount and the balance after it, with its clearing state
  * (scope 7.2). A fully paid bill has its kind and amount struck through, and one cleared earlier is
@@ -618,7 +663,7 @@ private fun EntryRow(row: PartyEntryRow, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (e.billId != null) BillMark()
-                Text(e.type.label() + if (e.settledToday) " · settled same day" else "", fontWeight = FontWeight.Medium, textDecoration = strike)
+                Text(e.type.label(), fontWeight = FontWeight.Medium, textDecoration = strike)
             }
             Text(
                 Dates.shortDisplay(e.entryDate) + (e.note?.let { " · $it" } ?: ""),
@@ -646,7 +691,6 @@ private fun EntryRow(row: PartyEntryRow, onClick: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 textDecoration = strike,
                 color = when {
-                    e.settledToday -> cs.onSurfaceVariant
                     e.type == RegisterEntryType.PAYMENT_RECEIVED -> lc.moneyIn
                     e.type == RegisterEntryType.PAYMENT_MADE -> lc.moneyOut
                     else -> cs.onSurface
