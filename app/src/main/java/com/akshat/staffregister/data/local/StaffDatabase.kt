@@ -22,14 +22,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BillEntity::class,
         BillLineEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
-    // Every upgrade only adds tables or columns, so the shop's existing records are kept.
+    // Upgrades preserve the shop's records. Version 9 consolidates linked sale/payment pairs.
     // Never add a destructive fallback here.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
-        AutoMigration(from = 7, to = 8, spec = StaffDatabase.SettledStayOut::class)
+        AutoMigration(from = 7, to = 8, spec = StaffDatabase.SettledStayOut::class),
+        AutoMigration(from = 8, to = 9, spec = StaffDatabase.NetBillCredit::class)
     ]
 )
 abstract class StaffDatabase : RoomDatabase() {
@@ -50,6 +51,21 @@ abstract class StaffDatabase : RoomDatabase() {
     class SettledStayOut : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE register_entries SET carriedOver = 0 WHERE settledToday = 1")
+        }
+    }
+
+    /** Keep the sale id, date and settlement/carry-over flags. Standalone payments have no bill id. */
+    class NetBillCredit : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                UPDATE register_entries SET signedAmountPaise =
+                    (SELECT creditPaise FROM bills WHERE bills.id = register_entries.billId)
+                WHERE type = 'CREDIT_SALE' AND billId IN (SELECT id FROM bills WHERE paidPaise > 0 AND creditPaise > 0)
+            """.trimIndent())
+            db.execSQL("""
+                DELETE FROM register_entries WHERE type = 'PAYMENT_RECEIVED'
+                AND billId IN (SELECT id FROM bills WHERE paidPaise > 0 AND creditPaise > 0)
+            """.trimIndent())
         }
     }
 

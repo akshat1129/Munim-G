@@ -41,9 +41,10 @@ import org.json.JSONObject
  *      optional, so format 5 and older files restore their bills with no edit mark.
  *  7 - a register entry carries "carriedOver": in the register, or still waiting on the Daily
  *      Panna. In older files every entry was in the register unless settled the same day.
+ *  8 - one sale for the unpaid amount. Older files have the total sale and a linked payment.
  */
 object BackupCodec {
-    const val FORMAT_VERSION = 7
+    const val FORMAT_VERSION = 8
     /** Kept from the app's first name (Staff Register) so every existing backup still restores. */
     const val APP_ID = "staff-register"
 

@@ -164,9 +164,7 @@ object BackupValidator {
     }
 
     /**
-     * Register entries made by credit bills (backup format 5): each active bill with a credit part has
-     * exactly its Credit sale for the total and, when part paid, its Payment received, for the bill's
-     * party on the bill's date. Cancelled and fully paid bills have none.
+     * Validate the original file before converting legacy sale/payment pairs on restore.
      */
     private fun billEntryErrors(s: BackupSnapshot): List<String> {
         val errors = mutableListOf<String>()
@@ -184,8 +182,9 @@ object BackupValidator {
             if (!wanted) return@all entries.isEmpty()
             val sale = entries.filter { it.type == RegisterEntryType.CREDIT_SALE }
             val paid = entries.filter { it.type == RegisterEntryType.PAYMENT_RECEIVED }
-            sale.size == 1 && sale[0].signedAmountPaise == b.totalPaise &&
-                paid.size == (if (b.paidPaise > 0) 1 else 0) && paid.all { it.signedAmountPaise == -b.paidPaise } &&
+            val legacy = s.formatVersion < 8
+            sale.size == 1 && sale.single().signedAmountPaise == (if (legacy) b.totalPaise else b.creditPaise) &&
+                paid.size == (if (legacy && b.paidPaise > 0) 1 else 0) && paid.all { it.signedAmountPaise == -b.paidPaise } &&
                 entries.size == sale.size + paid.size &&
                 entries.all { it.partyId != null && it.partyId == b.partyId && it.entryDate == b.billDate } &&
                 // Settled, waiting or in the register: always the whole bill.

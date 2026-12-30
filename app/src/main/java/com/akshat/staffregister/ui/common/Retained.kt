@@ -2,6 +2,7 @@ package com.akshat.staffregister.ui.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,6 +21,8 @@ class RetainedStates : ViewModel() {
 @Composable
 fun <T> rememberRetained(key: String, initial: () -> T): MutableState<T> {
     val holder: RetainedStates = viewModel()
-    @Suppress("UNCHECKED_CAST")
-    return holder.states.getOrPut(key) { mutableStateOf(initial()) } as MutableState<T>
+    return remember(holder, key) {
+        @Suppress("UNCHECKED_CAST")
+        holder.states.getOrPut(key) { mutableStateOf(initial()) } as MutableState<T>
+    }
 }

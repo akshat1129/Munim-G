@@ -162,7 +162,7 @@ data class RegisterEntryEntity(
     /**
      * The credit or part-paid bill that made this entry (database version 6). Such entries are
      * read-only in the register and are removed when the bill is cancelled. A bill makes at most
-     * one entry of each type (its Credit sale and, when part paid, its Payment received).
+     * one Credit sale for the unpaid amount (version 9).
      */
     val billId: String? = null,
     /**

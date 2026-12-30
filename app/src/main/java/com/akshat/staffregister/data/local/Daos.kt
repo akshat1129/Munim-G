@@ -1,6 +1,7 @@
 package com.akshat.staffregister.data.local
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -141,6 +142,9 @@ data class LatestEntryRow(
 )
 
 /** Parties and register entries. */
+/** The checkout payment contributes to Money in without becoming a second ledger entry. */
+data class DailyRow(@Embedded val entry: RegisterEntryEntity, val paidAtCheckout: Long)
+
 @Dao
 interface RegisterDao {
     @Insert suspend fun insertParty(party: PartyEntity)
@@ -231,6 +235,12 @@ interface RegisterDao {
 
     @Query("SELECT * FROM register_entries WHERE entryDate = :date ORDER BY createdAt ASC, rowid ASC")
     fun observeEntriesOn(date: String): Flow<List<RegisterEntryEntity>>
+
+    @Query(
+        "SELECT e.*, COALESCE(b.paidPaise, 0) AS paidAtCheckout FROM register_entries e " +
+            "LEFT JOIN bills b ON b.id = e.billId WHERE e.entryDate = :date ORDER BY e.createdAt, e.rowid"
+    )
+    fun observeDailyRows(date: String): Flow<List<DailyRow>>
 
     @Query("SELECT * FROM register_entries WHERE partyId = :partyId ORDER BY entryDate ASC, createdAt ASC, rowid ASC")
     fun observeEntriesFor(partyId: String): Flow<List<RegisterEntryEntity>>
@@ -337,8 +347,27 @@ data class BillRow(
     val status: BillStatus,
     val lineCount: Int,
     /** Set once the bill has been edited (Phase B5). */
-    val editedAt: Long? = null
+    val editedAt: Long? = null,
+    val settled: Boolean = false,
+    val settledAt: Long? = null
 )
+
+// The Panna controls current status. Read the last settlement event, since an edit can
+// change updatedAt and an undo leaves earlier audit events intact.
+private const val BILL_LIST = """
+    SELECT b.id, b.billNumber, b.billDate, b.createdAt, b.customerName, b.totalPaise,
+           b.paidMode, b.creditPaise, b.status, b.editedAt,
+           (SELECT COUNT(*) FROM bill_lines WHERE billId = b.id) AS lineCount,
+           COALESCE(e.settledToday, 0) AS settled, a.changedAt AS settledAt
+    FROM bills b
+    LEFT JOIN register_entries e ON e.billId = b.id AND e.type = 'CREDIT_SALE'
+        AND e.settledToday = 1 AND b.status = 'ACTIVE'
+    LEFT JOIN (
+        SELECT entityId, MAX(id) AS eventId FROM audit_log
+        WHERE entityType = 'register_entry' AND action = 'SETTLED' GROUP BY entityId
+    ) latest ON latest.entityId = e.id
+    LEFT JOIN audit_log a ON a.id = latest.eventId
+"""
 
 @Dao
 interface BillDao {
@@ -369,18 +398,10 @@ interface BillDao {
     @Query("SELECT MAX(billNumber) FROM bills")
     suspend fun maxBillNumber(): Int?
 
-    @Query(
-        "SELECT id, billNumber, billDate, createdAt, customerName, totalPaise, paidMode, creditPaise, status, " +
-            "(SELECT COUNT(*) FROM bill_lines WHERE billId = bills.id) AS lineCount, " +
-            "editedAt FROM bills WHERE billDate = :date ORDER BY billNumber DESC"
-    )
+    @Query(BILL_LIST + " WHERE b.billDate = :date ORDER BY b.billNumber DESC")
     fun observeBillsOn(date: String): Flow<List<BillRow>>
 
     /** Every bill, newest first; the Bills tab's search filters these. */
-    @Query(
-        "SELECT id, billNumber, billDate, createdAt, customerName, totalPaise, paidMode, creditPaise, status, " +
-            "(SELECT COUNT(*) FROM bill_lines WHERE billId = bills.id) AS lineCount, " +
-            "editedAt FROM bills ORDER BY billNumber DESC"
-    )
+    @Query(BILL_LIST + " ORDER BY b.billNumber DESC")
     fun observeAllBills(): Flow<List<BillRow>>
 }

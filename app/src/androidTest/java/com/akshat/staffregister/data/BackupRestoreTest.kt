@@ -225,7 +225,33 @@ class BackupRestoreTest {
         assertEquals(3, bills.generate(Cart(lines = listOf(riceLine)), PaymentMode.CASH, "2026-12-06")!!.number)
     }
 
-    @Test fun version5BackupAndRestoreCarriesCreditBillsAndTheirEntries() = runBlocking {
+    @Test fun oldPartPaymentRestoresAsOneWaitingSaleAndRoundTrips() = runBlocking {
+        seedPhone()
+        seedItems()
+        val cart = Cart(BillCustomer.Party("p1", "Sharma Stores"), listOf(riceLine))
+        val id = BillRepository(db).generate(cart, com.akshat.staffregister.domain.BillPayment.PartPaid(
+            10_000, PaymentMode.UPI), "2026-12-05")!!.id
+        val current = repo.createSnapshot()
+        val sale = current.registerEntries.single { it.billId == id }
+        val legacy = current.copy(
+            formatVersion = 7,
+            registerEntries = current.registerEntries.filter { it.billId != id } + listOf(
+                sale.copy(signedAmountPaise = 12_000),
+                sale.copy(id = "checkout", type = RegisterEntryType.PAYMENT_RECEIVED, signedAmountPaise = -10_000)
+            )
+        )
+        val json = org.json.JSONObject(com.akshat.staffregister.data.backup.BackupCodec.encode(legacy))
+        json.put("formatVersion", 7)
+        repo.restore(repo.parseAndValidate(json.toString()))
+        assertEquals(sale, db.registerDao().entriesForBill(id).single())
+        assertTrue(sale.isWaiting)
+        val fresh = repo.createSnapshot()
+        assertEquals(8, fresh.formatVersion)
+        repo.parseAndValidate(com.akshat.staffregister.data.backup.BackupCodec.encode(fresh))
+        Unit
+    }
+
+    @Test fun version8BackupAndRestoreCarriesCreditBillsAndTheirEntries() = runBlocking {
         seedPhone()
         seedItems()
         val bills = BillRepository(db)
@@ -237,7 +263,7 @@ class BackupRestoreTest {
         repo.restore(repo.parseAndValidate(text))
         val dao = db.backupDao()
         val linked = dao.registerEntries().filter { it.billId == credit.id }
-        assertEquals(listOf(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED), linked.sortedBy { it.createdAt }.map { it.type })
+        assertEquals(RegisterEntryType.CREDIT_SALE, linked.single().type)
         assertEquals(BillStatus.ACTIVE, dao.bills().single { it.id == credit.id }.status)
         assertEquals(2_700_000L + 2_000L, db.registerDao().run { partyBalance("p1") + partyWaiting("p1") })
         // Cancelling after the restore still removes them.
@@ -255,7 +281,7 @@ class BackupRestoreTest {
         val edit = bills.edit(credit.id, cart, com.akshat.staffregister.domain.BillPayment.Credit, "2026-12-06", now = 777)
         assertTrue(edit is com.akshat.staffregister.data.repository.EditResult.Saved)
         val text = com.akshat.staffregister.data.backup.BackupCodec.encode(repo.createSnapshot())
-        assertEquals(7, org.json.JSONObject(text).getInt("formatVersion"))
+        assertEquals(8, org.json.JSONObject(text).getInt("formatVersion"))
         // Changed again after the backup: paid in cash, so the entries go.
         bills.edit(credit.id, cart, com.akshat.staffregister.domain.BillPayment.Full(PaymentMode.CASH), "2026-12-06", now = 888)
         assertTrue(db.registerDao().entriesForBill(credit.id).isEmpty())

@@ -98,7 +98,7 @@ fun sampleSnapshotWithBills(): BackupSnapshot {
  * register entries they made: #3, Rs 1,250 part paid (Rs 1,000 cash, Rs 250 on credit); #4, Rs 500
  * all on credit. Phase B4, backup format 5.
  */
-fun sampleSnapshotWithCreditBills(): BackupSnapshot {
+fun sampleSnapshotWithCreditBills(legacy: Boolean = false): BackupSnapshot {
     val base = sampleSnapshotWithBills()
     val bills = listOf(
         BillEntity(
@@ -117,13 +117,14 @@ fun sampleSnapshotWithCreditBills(): BackupSnapshot {
         BillLineEntity("l5", "b4", 1, "i1", "Rice (loose)", PricingUnit.KG, null, 10_000, 5_000, 50_000)
     )
     val entries = listOf(
-        RegisterEntryEntity("re6", "p1", null, "2026-12-06", RegisterEntryType.CREDIT_SALE, 125_000, false, "Bill #3", 50L, 50L, billId = "b3"),
-        RegisterEntryEntity("re7", "p1", null, "2026-12-06", RegisterEntryType.PAYMENT_RECEIVED, -100_000, false, "Bill #3", 51L, 51L, billId = "b3"),
+        RegisterEntryEntity("re6", "p1", null, "2026-12-06", RegisterEntryType.CREDIT_SALE, if (legacy) 125_000 else 25_000, false, "Bill #3", 50L, 50L, billId = "b3"),
+        if (legacy) RegisterEntryEntity("re7", "p1", null, "2026-12-06", RegisterEntryType.PAYMENT_RECEIVED, -100_000, false, "Bill #3", 51L, 51L, billId = "b3") else null,
         RegisterEntryEntity("re8", "p1", null, "2026-12-06", RegisterEntryType.CREDIT_SALE, 50_000, false, "Bill #4", 52L, 52L, billId = "b4")
     )
     return base.copy(
         bills = base.bills + bills,
         billLines = base.billLines + lines,
-        registerEntries = base.registerEntries + entries
+        registerEntries = base.registerEntries + entries.filterNotNull(),
+        formatVersion = if (legacy) 7 else BackupCodec.FORMAT_VERSION
     )
 }

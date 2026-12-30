@@ -60,7 +60,7 @@ data class NewBillUiState(
  * The bill being edited: its number, date and how it was paid before the edit. [creditPartyId] is the
  * customer it was on credit to, who may keep it even if archived since.
  */
-data class EditingBill(val number: Int, val billDate: String, val payment: BillPayment, val creditPartyId: String? = null)
+data class EditingBill(val number: Int, val billDate: String, val payment: BillPayment, val creditPartyId: String? = null, val carriedOver: Boolean = false)
 
 /** What came of Generate bill or Save changes. */
 sealed interface SaveOutcome {
@@ -136,7 +136,8 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
                 cart.value = loaded
                 editing.value = EditingBill(
                     bill.billNumber, bill.billDate, bill.payment(),
-                    creditPartyId = bill.partyId.takeIf { bill.creditPaise > 0 }
+                    creditPartyId = bill.partyId.takeIf { bill.creditPaise > 0 },
+                    carriedOver = bill.creditPaise > 0 && bills.isCarriedOver(editBillId)
                 )
             }
         }

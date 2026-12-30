@@ -71,7 +71,7 @@ class CarryOverTest {
     private suspend fun balance() = db.registerDao().partyBalance(ramesh)
     private suspend fun waiting() = db.registerDao().waitingCount()
     private suspend fun totals() = DailyPageLogic.totals(repo.observeDay(today).first().map {
-        RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday, it.entry.partyId)
+        RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday, it.entry.partyId, it.paidAtCheckout)
     })
 
     private suspend fun creditBill(amount: Long, payment: BillPayment = BillPayment.Credit) = bills.generate(cart(amount), payment, today)!!
@@ -175,16 +175,63 @@ class CarryOverTest {
         assertTrue(entry(discount.id).carriedOver && entry(discount.id).type == DISCOUNT)
     }
 
+    @Test fun checkoutPaymentNeverClearsAnOlderDebtAndOnlyTheRemainderMoves() = runBlocking {
+        val bill = creditBill(45_000, BillPayment.PartPaid(20_000, PaymentMode.UPI))
+        val sale = db.registerDao().entriesForBill(bill.id).single()
+        assertEquals(25_000L, sale.signedAmountPaise)
+        assertEquals(1, waiting())
+        assertEquals(10_000L, balance()) // opening balance
+        assertEquals(DailyTotals(20_000, 0), totals())
+        assertEquals(listOf(sale.id), repo.carryOver(listOf(sale.id)))
+        assertEquals(35_000L, balance())
+        assertEquals(DailyTotals(20_000, 0), totals())
+        assertTrue(bills.edit(bill.id, cart(45_000), BillPayment.PartPaid(30_000, PaymentMode.CASH), today) is EditResult.Saved)
+        assertEquals(25_000L, balance())
+        assertEquals(DailyTotals(30_000, 0), totals())
+        assertEquals(listOf(sale.id), repo.undoCarryOver(listOf(sale.id)))
+        assertEquals(10_000L, balance())
+        assertEquals(15_000L, entry(sale.id).signedAmountPaise)
+        assertTrue(bills.cancel(bill.id))
+        assertEquals(0, waiting())
+        assertEquals(DailyTotals(0, 0), totals())
+        assertBackupIsValid()
+    }
+
+    @Test fun billsShowTheLatestSettlementUntilUndoneOrCancelled() = runBlocking {
+        val bill = creditBill(45_000, BillPayment.PartPaid(20_000, PaymentMode.UPI))
+        val id = db.registerDao().entriesForBill(bill.id).single().id
+        suspend fun row() = db.billDao().observeBillsOn(today).first().single()
+        suspend fun lastStamp() = db.backupDao().audit().last { it.entityId == id && it.action == "SETTLED" }.changedAt
+        assertFalse(row().settled)
+        repo.setSettled(listOf(id), true)
+        val first = lastStamp()
+        assertTrue(row().settled)
+        assertEquals(first, row().settledAt)
+        assertEquals(PaymentMode.UPI, row().paidMode)
+        assertEquals(25_000L, row().creditPaise)
+        assertTrue(bills.edit(bill.id, cart(45_000), BillPayment.PartPaid(20_000, PaymentMode.UPI), today) is EditResult.Saved)
+        assertEquals(first, row().settledAt)
+        repo.setSettled(listOf(id), false)
+        assertFalse(row().settled)
+        assertEquals(null, row().settledAt)
+        repo.setSettled(listOf(id), true)
+        assertEquals(lastStamp(), db.billDao().observeAllBills().first().single().settledAt)
+        assertTrue(bills.cancel(bill.id))
+        assertFalse(row().settled)
+        assertEquals(null, row().settledAt)
+    }
+
     @Test fun aCreditBillSettlesWhole() = runBlocking {
         val bill = creditBill(50_000, BillPayment.PartPaid(20_000, PaymentMode.CASH))
-        val (sale, part) = db.registerDao().entriesForBill(bill.id)
-        assertTrue(sale.isWaiting && part.isWaiting)
-        val plan = repo.settlePlan(part.id, true)!!
+        val sale = db.registerDao().entriesForBill(bill.id).single()
+        assertTrue(sale.isWaiting)
+        assertEquals(DailyTotals(20_000, 0), totals())
+        val plan = repo.settlePlan(sale.id, true)!!
         assertEquals(sale.id, plan.item.id)
         assertEquals(30_000L, plan.item.netPaise)
         val later = payment(30_000)
         assertEquals(setOf(later), repo.settlePlan(sale.id, true)!!.suggested)
-        assertEquals(3, repo.setSettled(listOf(sale.id, later), true).size)
+        assertEquals(2, repo.setSettled(listOf(sale.id, later), true).size)
         assertEquals(DailyTotals(50_000, 0), totals())
         assertBackupIsValid()
 
@@ -196,6 +243,7 @@ class CarryOverTest {
         // Cancelled: the later payment is not lost, it waits to be carried over.
         assertTrue(bills.cancel(bill.id))
         assertTrue(entry(later).isWaiting)
+        assertEquals(DailyTotals(30_000, 0), totals())
         assertBackupIsValid()
     }
 
@@ -203,7 +251,7 @@ class CarryOverTest {
         val bill = creditBill(50_000)
         repo.carryOver(db.registerDao().entriesForBill(bill.id).map { it.id })
         assertTrue(bills.edit(bill.id, cart(60_000), BillPayment.PartPaid(10_000, PaymentMode.UPI), today) is EditResult.Saved)
-        assertTrue(db.registerDao().entriesForBill(bill.id).let { e -> e.size == 2 && e.all { it.carriedOver } })
+        assertTrue(db.registerDao().entriesForBill(bill.id).let { e -> e.single().carriedOver })
         assertEquals(60_000L, balance())
         val waitingBill = creditBill(20_000)
         assertTrue(bills.edit(waitingBill.id, cart(30_000), BillPayment.PartPaid(5_000, PaymentMode.UPI), today) is EditResult.Saved)

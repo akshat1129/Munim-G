@@ -58,7 +58,7 @@ class DatabaseMigrationTest {
         return JSONObject(text).getJSONObject("database")
     }
 
-    private val currentVersion = 8
+    private val currentVersion = 9
 
     /** Creates the tables, indices and Room bookkeeping of an old [version], then the shop's records. */
     private fun createDatabase(version: Int, extra: (SQLiteDatabase) -> Unit = {}) {
@@ -334,7 +334,7 @@ class DatabaseMigrationTest {
             val cart = Cart(BillCustomer.Party("p1", "Ramesh Kumar"), listOf(line))
             val saved = BillRepository(db).generate(cart, BillPayment.PartPaid(100_000, PaymentMode.CASH), "2026-12-05")!!
             assertEquals(2, saved.number)
-            assertEquals(2, db.registerDao().entriesForBill(saved.id).size)
+            assertEquals(25_000L, db.registerDao().entriesForBill(saved.id).single().signedAmountPaise)
             // The old balance stays in the register; the new bill waits on the Daily Panna.
             assertEquals(200_000L, db.registerDao().partyBalance("p1"))
             assertEquals(25_000L, db.registerDao().partyWaiting("p1"))
@@ -413,6 +413,40 @@ class DatabaseMigrationTest {
             // Nothing the shop already wrote is asked to be carried over, and no balance moves.
             assertEquals(0, db.registerDao().waitingCount())
             assertEquals(100_000L, db.registerDao().partyBalance("p1"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun version8PartPaymentKeepsTheSaleAndAnySeparatePayment() = runBlocking {
+        createDatabase(8) { db ->
+            db.execSQL("""
+                INSERT INTO parties (id, name, type, book, isArchived, createdAt, updatedAt)
+                VALUES ('p1','Customer','CUSTOMER','MAIN',0,1,1)
+            """.trimIndent())
+            db.execSQL("""
+                INSERT INTO bills (id,billNumber,billDate,createdAt,updatedAt,partyId,customerName,
+                    subtotalPaise,discountPaise,roundOffPaise,totalPaise,paidPaise,paidMode,creditPaise,creditBook,status)
+                VALUES ('b',1,'2026-12-05',1,1,'p1','Customer',45000,0,0,45000,20000,'UPI',25000,'MAIN','ACTIVE')
+            """.trimIndent())
+            db.execSQL("""
+                INSERT INTO register_entries (id,partyId,entryDate,type,signedAmountPaise,settledToday,createdAt,updatedAt,billId,carriedOver)
+                VALUES ('sale','p1','2026-12-05','CREDIT_SALE',45000,0,1,1,'b',0),
+                       ('checkout','p1','2026-12-05','PAYMENT_RECEIVED',-20000,0,2,2,'b',0),
+                       ('later','p1','2026-12-05','PAYMENT_RECEIVED',-5000,0,3,3,NULL,1)
+            """.trimIndent())
+        }
+        val db = Room.databaseBuilder(context, StaffDatabase::class.java, dbName).build()
+        try {
+            assertCurrentSchema(db)
+            val dao = db.registerDao()
+            val sale = dao.entriesForBill("b").single()
+            assertEquals("sale", sale.id)
+            assertEquals(25_000L, sale.signedAmountPaise)
+            assertTrue(sale.isWaiting)
+            assertEquals(-5_000L, dao.partyBalance("p1"))
+            assertEquals(25_000L, dao.partyWaiting("p1"))
+            assertEquals(20_000L, db.billDao().getBill("b")!!.paidPaise)
         } finally {
             db.close()
         }

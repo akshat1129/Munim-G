@@ -401,8 +401,11 @@ fun NewBillTab(
                     }
                 }
             },
-            dayLabel = editing?.let { if (it.billDate == Dates.today()) "today's Daily Panna" else "the Daily Panna of " + Dates.compact(it.billDate) }
-                ?: "today's Daily Panna",
+            dayLabel = when {
+                editing?.carriedOver == true -> null
+                editing == null || editing.billDate == Dates.today() -> "today's Daily Panna"
+                else -> "the Daily Panna of " + Dates.compact(editing.billDate)
+            },
             initial = editing?.payment
         )
     }

@@ -169,6 +169,15 @@ private fun BillRowCard(row: BillRow, showDate: Boolean, onClick: () -> Unit) {
                 }
             }
         }
+        if (row.settled && !cancelled) {
+            val stamp = row.settledAt?.let { Dates.shortDisplay(Dates.dateOf(it)) + " · " + billTime(it) }
+            Text(
+                if (stamp == null) "Settled" else "Settled · $stamp",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            )
+        }
         LedgerRule()
     }
 }

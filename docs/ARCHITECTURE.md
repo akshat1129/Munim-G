@@ -107,9 +107,26 @@ The app is wired by hand in `AppContainer` (no dependency injection framework), 
   record (wage credits from attendance, register entries from bills) are read-only where they
   are shown and change only through the record that made them.
 
+### Part-paid bills
+A ₹450 bill paid ₹200 at checkout keeps the ₹200 and its payment method on the bill.
+One ₹250 credit sale waits on the Daily Panna. Only carry-over posts it to Main or Local.
+The checkout payment counts once in Money In, without clearing an older debt. Settling the
+remaining ₹250 the same day brings Money In to ₹450. Editing updates the same sale and
+preserves its carry-over state. Cancellation removes the sale and excludes the checkout payment.
+
+### Settlement time in Bills
+The daily list and search use the same Room query in `Daos.kt`. An active bill shows
+**Settled** only while its linked credit sale has `settledToday` set. The latest
+`SETTLED` audit event for that entry supplies the local date and time. If the event is missing,
+show just the label. The bill date and last edit time do not establish when it was settled.
+
+Undo hides the line and keeps the audit history. Settling again uses the newest event.
+An item edit preserves the timestamp. Cancellation removes the linked sale. Carry-over alone
+does not indicate payment. The original payment label, saved image and reprint stay as issued.
+
 ## Database versions
 
-Schemas are exported to `app/schemas/`. Each upgrade only adds tables or columns and runs as a
+Schemas are exported to `app/schemas/`. Each upgrade runs as a
 Room automatic migration. Each one is tested by building a real database of the older version
 from its exported schema, filling it with records, and opening it with the current app.
 
@@ -123,6 +140,7 @@ from its exported schema, filling it with records, and opening it with the curre
 | 6 | The bill a register entry came from (credit and part-paid bills) |
 | 7 | The time a bill was last edited |
 | 8 | Whether a register entry has been carried over from the Daily Panna |
+| 9 | Consolidates a part-paid bill’s sale and checkout payment into one sale for the outstanding amount |
 
 ## Backup format
 
@@ -137,6 +155,7 @@ A backup is one JSON file with a format version and record counts for every tabl
 | 5 | Register entries carry the bill they came from |
 | 6 | Bills carry the time they were last edited |
 | 7 | Register entries say whether they have been carried over |
+| 8 | One linked sale for the unpaid amount. Formats 5–7 validate the original pair before conversion. |
 
 Older formats always restore. A file only replaces the parts it holds: restoring an older file
 leaves the newer parts on the phone (and their audit rows) as they are. Every file is validated

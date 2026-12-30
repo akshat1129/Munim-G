@@ -58,7 +58,7 @@ class CreditBillTest {
     private suspend fun balance(partyId: String = ramesh) = db.registerDao().run { partyBalance(partyId) + partyWaiting(partyId) }
     private suspend fun entries(partyId: String = ramesh) = db.registerDao().entriesFor(partyId)
 
-    @Test fun partPaidBillMakesTheSaleAndThePaymentOnTheDailyPage() = runBlocking {
+    @Test fun partPaidBillWaitsAsOneNetSaleUntilCarryOver() = runBlocking {
         // Scope 14.2: total ₹1,250, paid ₹1,000 cash, Main register.
         val saved = bills.generate(cart(), BillPayment.PartPaid(100_000, PaymentMode.CASH), day)!!
         val bill = db.billDao().getBill(saved.id)!!
@@ -68,18 +68,27 @@ class CreditBillTest {
         assertEquals(RegisterBook.MAIN, bill.creditBook)
 
         val made = entries()
-        assertEquals(listOf(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED), made.map { it.type })
-        assertEquals(listOf(125_000L, -100_000L), made.map { it.signedAmountPaise })
+        assertEquals(listOf(RegisterEntryType.CREDIT_SALE), made.map { it.type })
+        assertEquals(listOf(25_000L), made.map { it.signedAmountPaise })
         assertTrue(made.all { it.billId == saved.id && it.note == "Bill #1" && it.entryDate == day && !it.settledToday })
         assertEquals(25_000L, balance())
 
         val page = register.observeDay(day).first()
-        assertEquals(2, page.size)
+        assertEquals(1, page.size)
+        assertEquals(100_000L, page.single().paidAtCheckout)
+        assertEquals(0L, db.registerDao().partyBalance(ramesh))
+        assertEquals(25_000L, db.registerDao().partyWaiting(ramesh))
+        val id = made.single().id
+        assertEquals(listOf(id), register.carryOver(listOf(id)))
+        assertEquals(25_000L, db.registerDao().partyBalance(ramesh))
+        assertEquals(0L, db.registerDao().partyWaiting(ramesh))
+        assertEquals(listOf(id), register.undoCarryOver(listOf(id)))
+        assertEquals(0L, db.registerDao().partyBalance(ramesh))
         assertTrue(page.all { it.name == "Ramesh Kumar" && it.book == RegisterBook.MAIN })
-        assertEquals(2, db.backupDao().audit().count { it.entityType == "register_entry" && it.action == "ADDED" })
+        assertEquals(1, db.backupDao().audit().count { it.entityType == "register_entry" && it.action == "ADDED" })
     }
 
-    @Test fun cancellingTheCreditBillRemovesBothEntries() = runBlocking {
+    @Test fun cancellingTheCreditBillRemovesItsNetSale() = runBlocking {
         register.addEntry(ramesh, RegisterEntryType.CREDIT_SALE, day, 30_000, "before the bill")
         val before = balance()
         val saved = bills.generate(cart(), BillPayment.PartPaid(100_000, PaymentMode.CASH), day)!!
@@ -90,7 +99,7 @@ class CreditBillTest {
         assertEquals(listOf("before the bill"), entries().map { it.note })
         assertEquals(BillStatus.CANCELLED, db.billDao().getBill(saved.id)!!.status)
         val deleted = db.backupDao().audit().filter { it.entityType == "register_entry" && it.action == "DELETED" }
-        assertEquals(2, deleted.size)
+        assertEquals(1, deleted.size)
         assertTrue(deleted.all { it.afterValue == "Bill #1 cancelled" })
         // Cancelling twice changes nothing.
         assertFalse(bills.cancel(saved.id))
@@ -145,12 +154,11 @@ class CreditBillTest {
 
     @Test fun aBillsEntriesCannotBeChangedFromTheRegister() = runBlocking {
         bills.generate(cart(), BillPayment.PartPaid(100_000, PaymentMode.CASH), day)!!
-        val (sale, payment) = entries()
+        val sale = entries().single()
         assertNull(register.updateEntry(sale.id, RegisterEntryType.CREDIT_SALE, day, 1_000, null))
-        assertNull(register.updateEntry(payment.id, EntryDraft(ramesh, null, RegisterEntryType.PAYMENT_RECEIVED, day, 1_000)))
+        assertNull(register.updateEntry(sale.id, EntryDraft(ramesh, null, RegisterEntryType.PAYMENT_RECEIVED, day, 1_000)))
         assertTrue(register.deleteEntry(sale.id).isEmpty())
-        assertTrue(register.deleteEntry(payment.id).isEmpty())
-        assertEquals(listOf(sale, payment), entries())
+        assertEquals(listOf(sale), entries())
         // Ordinary entries next to them still change as before.
         val own = register.addEntry(ramesh, RegisterEntryType.PAYMENT_RECEIVED, day, 5_000, null)!!
         assertNotNull(register.updateEntry(own, RegisterEntryType.PAYMENT_RECEIVED, day, 6_000, null))

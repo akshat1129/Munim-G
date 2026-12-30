@@ -275,8 +275,8 @@ fun PaymentDialog(
     onDismiss: () -> Unit,
     onChooseCustomer: (PaymentStep) -> Unit,
     onPay: (BillPayment) -> Unit,
-    /** Which daily page the credit goes on: "today's Daily Panna", or the bill's own day for an edit. */
-    dayLabel: String = "today's Daily Panna",
+    /** Null when already carried over. Otherwise the page where the credit waits: "today's Daily Panna", or the bill's own day for an edit. */
+    dayLabel: String? = "today's Daily Panna",
     /** How the bill was paid before an edit, to fill in the part payment (scope 9.5). */
     initial: BillPayment? = null
 ) {
@@ -395,9 +395,8 @@ private fun CashGivenField(totalPaise: Long, text: String, onText: (String) -> U
     )
 }
 
-/** "On credit: ₹250. Goes on today's Daily Panna, in Ramesh Kumar's account in the Main register." */
 @Composable
-private fun CreditDestination(party: PartySummary, creditPaise: Long, dayLabel: String) {
+private fun CreditDestination(party: PartySummary, creditPaise: Long, dayLabel: String?) {
     val cs = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.large, color = cs.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -406,7 +405,8 @@ private fun CreditDestination(party: PartySummary, creditPaise: Long, dayLabel: 
             Column {
                 Text("On credit: ${formatInr(creditPaise)}", fontWeight = FontWeight.SemiBold, color = cs.onSecondaryContainer)
                 Text(
-                    "Goes on $dayLabel, in ${party.name}'s account in the ${party.book.label()}.",
+                    if (dayLabel == null) "Already carried over. Updates ${party.name}’s ${party.book.label()} account."
+                    else "Goes on $dayLabel for ${party.name}. It reaches the ${party.book.label()} only after carry-over.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSecondaryContainer
                 )
@@ -420,7 +420,7 @@ private fun PartPaidForm(
     totalPaise: Long,
     party: PartySummary,
     saving: Boolean,
-    dayLabel: String,
+    dayLabel: String?,
     initial: BillPayment.PartPaid?,
     onBack: () -> Unit,
     onChangeCustomer: () -> Unit,
@@ -461,12 +461,6 @@ private fun PartPaidForm(
     Spacer(Modifier.height(12.dp))
     val rest = if (paid != null && paid in 1 until totalPaise) totalPaise - paid else totalPaise
     CreditDestination(party, rest, dayLabel)
-    Text(
-        "It is written as a Credit sale for the full ${formatInr(totalPaise)} and a Payment received for the part paid.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp)
-    )
     DialogButtons(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         leading = { TextButton(onClick = onChangeCustomer) { Text("Change customer") } }

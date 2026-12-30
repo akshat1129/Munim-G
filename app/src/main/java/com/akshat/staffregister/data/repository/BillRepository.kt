@@ -98,6 +98,9 @@ class BillRepository(private val db: StaffDatabase) {
 
     suspend fun getBill(id: String): BillEntity? = dao.getBill(id)
 
+    suspend fun isCarriedOver(billId: String): Boolean =
+        db.registerDao().entriesForBill(billId).singleOrNull()?.carriedOver == true
+
     suspend fun lines(billId: String): List<BillLineEntity> = dao.lines(billId)
 
     suspend fun setImagePath(id: String, path: String?) = dao.setImagePath(id, path)
@@ -108,9 +111,8 @@ class BillRepository(private val db: StaffDatabase) {
 
     /**
      * Saves the cart as the next bill, dated [billDate] and settled by [payment]. A Credit or Part
-     * paid bill also writes, in the same transaction, a Credit sale for the total in the customer's
-     * register and, when part paid, a Payment received for the part paid (scope 11). Both carry the
-     * bill's id and the note "Bill #N", so a credit bill never exists without its entries.
+     * paid bill writes one waiting sale for the unpaid balance. The bill retains the upfront
+     * payment, so it cannot be applied to an older debt.
      *
      * Returns null when the cart cannot be billed ([BillMath.cartError]), the payment does not fit
      * ([BillMath.paymentError]), or the saved customer has been deleted, archived or is a supplier.
@@ -153,26 +155,18 @@ class BillRepository(private val db: StaffDatabase) {
             audit(id, "GENERATED", null, describe(bill, cart.lines.size), now)
             if (creditPaise > 0 && creditParty != null) {
                 val note = BillLabels.registerNote(number)
-                fun entry(type: RegisterEntryType, amount: Long, at: Long) = RegisterEntryEntity(
-                    id = UUID.randomUUID().toString(), partyId = creditParty.id, entryDate = billDate, type = type,
-                    signedAmountPaise = RegisterRules.signedAmount(type, amount), note = note,
-                    createdAt = at, updatedAt = at, billId = id,
-                    carriedOver = false // it waits on the Daily Panna, like any other entry
+                val e = RegisterEntryEntity(
+                    id = UUID.randomUUID().toString(), partyId = creditParty.id, entryDate = billDate,
+                    type = RegisterEntryType.CREDIT_SALE, signedAmountPaise = creditPaise, note = note,
+                    createdAt = now, updatedAt = now, billId = id, carriedOver = false
                 )
-                // The sale first, then the payment, so the account reads in that order.
-                val entries = listOfNotNull(
-                    entry(RegisterEntryType.CREDIT_SALE, totals.totalPaise, now),
-                    if (paidPaise > 0) entry(RegisterEntryType.PAYMENT_RECEIVED, paidPaise, now + 1) else null
-                )
-                entries.forEach { e ->
-                    db.registerDao().insertEntry(e)
-                    db.auditDao().insert(
-                        AuditLogEntity(
-                            entityType = "register_entry", entityId = e.id, action = "ADDED", beforeValue = null,
-                            afterValue = describeEntry(e, creditParty.name), changedAt = now
-                        )
+                db.registerDao().insertEntry(e)
+                db.auditDao().insert(
+                    AuditLogEntity(
+                        entityType = "register_entry", entityId = e.id, action = "ADDED", beforeValue = null,
+                        afterValue = describeEntry(e, creditParty.name), changedAt = now
                     )
-                }
+                )
             }
             SavedBill(id, number)
         }
@@ -222,13 +216,11 @@ class BillRepository(private val db: StaffDatabase) {
                 return@withTransaction EditResult.CustomerGone
             }
 
-            val existing = register.entriesForBill(billId)
-            val oldSale = existing.firstOrNull { it.type == RegisterEntryType.CREDIT_SALE }
-            val oldPayment = existing.firstOrNull { it.type == RegisterEntryType.PAYMENT_RECEIVED }
+            val oldSale = register.entriesForBill(billId).singleOrNull()
             val salePartyId = oldSale?.partyId
             if (oldSale != null && salePartyId != null) {
                 val lines = register.entriesFor(salePartyId).map { it.toClearingLine() }
-                val paid = BillEditRules.paidTowards(lines, oldSale.id, oldPayment?.id)
+                val paid = BillEditRules.paidTowards(lines, oldSale.id)
                 val newPartyId = if (creditPaise > 0) creditParty?.id else null
                 BillEditRules.check(paid, salePartyId, newPartyId, creditPaise)?.let { block ->
                     val who = register.getParty(salePartyId)?.name ?: old.customerName ?: "The customer"
@@ -260,59 +252,54 @@ class BillRepository(private val db: StaffDatabase) {
             dao.insertLines(newLines)
             audit(billId, "EDITED", describeFull(old, oldLines), describeFull(bill, newLines), now)
 
-            // The register entries, as a bill made this way would have them (scope 11).
+            // Keep the original sale's place in the clearing order and carry-over state.
             val note = BillLabels.registerNote(old.billNumber)
             val partyName = creditParty?.name
-            suspend fun sync(current: RegisterEntryEntity?, type: RegisterEntryType, amount: Long, at: Long) {
-                val target = if (creditPaise > 0 && amount > 0) creditParty else null
-                when {
-                    target == null && current != null -> {
-                        register.deleteEntry(current.id)
+            val target = if (creditPaise > 0) creditParty else null
+            val type = RegisterEntryType.CREDIT_SALE
+            when {
+                target == null && oldSale != null -> {
+                    register.deleteEntry(oldSale.id)
+                    db.auditDao().insert(
+                        AuditLogEntity(
+                            entityType = "register_entry", entityId = oldSale.id, action = "DELETED",
+                            beforeValue = describeEntry(oldSale, old.customerName),
+                            afterValue = "Bill #${old.billNumber} edited", changedAt = now
+                        )
+                    )
+                }
+                target != null && oldSale == null -> {
+                    val e = RegisterEntryEntity(
+                        id = UUID.randomUUID().toString(), partyId = target.id, entryDate = old.billDate, type = type,
+                        signedAmountPaise = creditPaise, note = note,
+                        createdAt = now, updatedAt = now, billId = billId,
+                        carriedOver = false
+                    )
+                    register.insertEntry(e)
+                    db.auditDao().insert(
+                        AuditLogEntity(
+                            entityType = "register_entry", entityId = e.id, action = "ADDED", beforeValue = null,
+                            afterValue = describeEntry(e, partyName), changedAt = now
+                        )
+                    )
+                }
+                target != null && oldSale != null -> {
+                    val e = oldSale.copy(
+                        partyId = target.id, signedAmountPaise = creditPaise,
+                        note = note, updatedAt = now
+                    )
+                    if (e.copy(updatedAt = oldSale.updatedAt) != oldSale) {
+                        register.updateEntry(e)
                         db.auditDao().insert(
                             AuditLogEntity(
-                                entityType = "register_entry", entityId = current.id, action = "DELETED",
-                                beforeValue = describeEntry(current, old.customerName),
-                                afterValue = "Bill #${old.billNumber} edited", changedAt = now
-                            )
-                        )
-                    }
-                    target != null && current == null -> {
-                        val e = RegisterEntryEntity(
-                            id = UUID.randomUUID().toString(), partyId = target.id, entryDate = old.billDate, type = type,
-                            signedAmountPaise = RegisterRules.signedAmount(type, amount), note = note,
-                            createdAt = at, updatedAt = at, billId = billId,
-                            // Where the bill's sale already is; a bill newly on credit waits on the Daily Panna.
-                            carriedOver = oldSale?.carriedOver ?: false
-                        )
-                        register.insertEntry(e)
-                        db.auditDao().insert(
-                            AuditLogEntity(
-                                entityType = "register_entry", entityId = e.id, action = "ADDED", beforeValue = null,
+                                entityType = "register_entry", entityId = e.id, action = "EDITED",
+                                beforeValue = describeEntry(oldSale, old.customerName),
                                 afterValue = describeEntry(e, partyName), changedAt = now
                             )
                         )
                     }
-                    target != null && current != null -> {
-                        val e = current.copy(
-                            partyId = target.id, signedAmountPaise = RegisterRules.signedAmount(type, amount),
-                            note = note, updatedAt = now
-                        )
-                        if (e.copy(updatedAt = current.updatedAt) != current) {
-                            register.updateEntry(e)
-                            db.auditDao().insert(
-                                AuditLogEntity(
-                                    entityType = "register_entry", entityId = e.id, action = "EDITED",
-                                    beforeValue = describeEntry(current, old.customerName),
-                                    afterValue = describeEntry(e, partyName), changedAt = now
-                                )
-                            )
-                        }
-                    }
                 }
             }
-            // The sale first, then the payment, so a new pair reads in that order.
-            sync(oldSale, RegisterEntryType.CREDIT_SALE, totals.totalPaise, now)
-            sync(oldPayment, RegisterEntryType.PAYMENT_RECEIVED, paidPaise, now + 1)
             oldSale?.let { releaseUncoveredPayments(it, now) }
             EditResult.Saved(SavedBill(billId, old.billNumber))
         }

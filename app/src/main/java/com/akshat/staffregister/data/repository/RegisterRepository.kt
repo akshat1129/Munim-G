@@ -7,6 +7,7 @@ import com.akshat.staffregister.data.local.AuditLogEntity
 import com.akshat.staffregister.data.local.LatestEntryRow
 import com.akshat.staffregister.data.local.PartyEntity
 import com.akshat.staffregister.data.local.RegisterEntryEntity
+import com.akshat.staffregister.data.local.DailyRow
 import com.akshat.staffregister.data.local.StaffDatabase
 import com.akshat.staffregister.domain.ClearingLine
 import com.akshat.staffregister.domain.LinkRules
@@ -66,7 +67,7 @@ data class EntryDraft(
 fun RegisterEntryEntity.toClearingLine() = ClearingLine(id, entryDate, type, signedAmountPaise, settledToday, pairedEntryId)
 
 /** One line of the daily page: the entry with its party's name and book (null for a one-off name). */
-data class DailyEntry(val entry: RegisterEntryEntity, val name: String, val book: RegisterBook?, val partyType: PartyType?)
+data class DailyEntry(val entry: RegisterEntryEntity, val name: String, val book: RegisterBook?, val partyType: PartyType?, val paidAtCheckout: Long = 0)
 
 /**
  * Customers, suppliers and their register entries. Every change is written to the audit log
@@ -103,20 +104,20 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
     fun observeRecentPartyIds(): Flow<List<String>> = dao.observeRecentPartyIds()
 
     /** A day of the daily page, in the order the entries were written (paper order). */
-    fun observeDay(date: String): Flow<List<DailyEntry>> = named(dao.observeEntriesOn(date))
+    fun observeDay(date: String): Flow<List<DailyEntry>> = named(dao.observeDailyRows(date))
 
     /** The carry-over list: all of [today], and what still waits from other days (with what was settled then). */
-    fun observeCarryOverList(today: String): Flow<List<DailyEntry>> = named(dao.observeCarryOverList(today))
+    fun observeCarryOverList(today: String): Flow<List<DailyEntry>> = named(dao.observeCarryOverList(today).map { entries -> entries.map { DailyRow(it, 0) } })
 
     /** How many entries wait on the Daily Panna, on any day. */
     fun observeWaitingCount(): Flow<Int> = dao.observeWaitingCount()
 
-    private fun named(source: Flow<List<RegisterEntryEntity>>): Flow<List<DailyEntry>> =
+    private fun named(source: Flow<List<DailyRow>>): Flow<List<DailyEntry>> =
         combine(source, dao.observeAllParties()) { entries, parties ->
             val byId = parties.associateBy { it.id }
-            entries.map { e ->
+            entries.map { (e, paid) ->
                 val p = e.partyId?.let { byId[it] }
-                DailyEntry(e, p?.name ?: e.oneOffName ?: "", p?.book, p?.type)
+                DailyEntry(e, p?.name ?: e.oneOffName ?: "", p?.book, p?.type, paid)
             }
         }
 
@@ -538,7 +539,7 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
 
     /**
      * Marks entries settled (struck off the Daily Panna, never in the register) or takes the mark
-     * off, so they wait again. A bill's entries, and a payment with its discount, always change
+     * off, so they wait again. A payment and its discount always change
      * together. All or nothing: returns the ids changed, or an empty list when any of them cannot
      * change or a payment would be settled without goods to cover it. Settling needs a credit sale
      * among them, with at most its payments beside it; [undo] puts back marks that were just taken
@@ -594,17 +595,15 @@ class RegisterRepository(private val db: StaffDatabase, private val today: () ->
         return entries.map { it.id }
     }
 
-    /** The entry that stands for [e]: the payment for a discount let go with it, the sale for a bill's payment. */
+    /** The entry that stands for [e]: a discount follows its payment. */
     private suspend fun headOf(e: RegisterEntryEntity): RegisterEntryEntity = when {
-        e.billId != null -> dao.entriesForBill(e.billId).firstOrNull { it.type == RegisterEntryType.CREDIT_SALE } ?: e
         e.type == RegisterEntryType.DISCOUNT -> e.pairedEntryId?.let { dao.getEntry(it) } ?: e
         else -> e
     }
 
     /** [head] with the entries that always go with it. */
     private suspend fun group(head: RegisterEntryEntity): List<RegisterEntryEntity> =
-        if (head.billId != null) dao.entriesForBill(head.billId)
-        else listOf(head) + dao.entriesPairedTo(head.id).filter { it.type == RegisterEntryType.DISCOUNT }
+        listOf(head) + dao.entriesPairedTo(head.id).filter { it.type == RegisterEntryType.DISCOUNT }
 
     /**
      * Whether, once [before] become [after], every party's settled money of a day is still covered by

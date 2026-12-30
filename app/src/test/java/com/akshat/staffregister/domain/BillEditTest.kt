@@ -40,38 +40,38 @@ class BillEditTest {
 
     @Test fun nothingPaidOnAFreshCreditBill() {
         val lines = listOf(sale("s", today, 125_000))
-        assertEquals(0L, BillEditRules.paidTowards(lines, "s", null))
+        assertEquals(0L, BillEditRules.paidTowards(lines, "s"))
     }
 
     @Test fun aLaterPaymentCountsTowardsTheBill() {
         // Scope 14.2 "Edit blocked": credit bill ₹1,250, the customer later pays ₹800.
         val lines = listOf(sale("s", "2026-12-04", 125_000), paid("p", today, 80_000))
-        assertEquals(80_000L, BillEditRules.paidTowards(lines, "s", null))
+        assertEquals(80_000L, BillEditRules.paidTowards(lines, "s"))
     }
 
     @Test fun theBillsOwnCounterPaymentIsNotCounted() {
         // Part paid ₹1,000 at the counter on a ₹1,250 bill, then ₹100 later: only the ₹100 counts.
-        val lines = listOf(sale("s", "2026-12-04", 125_000), paid("own", "2026-12-04", 100_000), paid("p", today, 10_000))
-        assertEquals(10_000L, BillEditRules.paidTowards(lines, "s", "own"))
-        assertEquals(0L, BillEditRules.paidTowards(lines.dropLast(1), "s", "own"))
+        val lines = listOf(sale("s", "2026-12-04", 25_000), paid("p", today, 10_000))
+        assertEquals(10_000L, BillEditRules.paidTowards(lines, "s"))
+        assertEquals(0L, BillEditRules.paidTowards(lines.dropLast(1), "s"))
     }
 
     @Test fun anOlderOpenBillIsPaidFirst() {
         // Oldest first (scope 7.1): a ₹500 payment goes to the older ₹500 sale, not to this bill.
         val lines = listOf(sale("old", "2026-12-01", 50_000), sale("s", "2026-12-04", 125_000), paid("p", today, 50_000))
-        assertEquals(0L, BillEditRules.paidTowards(lines, "s", null))
+        assertEquals(0L, BillEditRules.paidTowards(lines, "s"))
         val more = lines + paid("p2", today, 30_000)
-        assertEquals(30_000L, BillEditRules.paidTowards(more, "s", null))
+        assertEquals(30_000L, BillEditRules.paidTowards(more, "s"))
     }
 
     @Test fun anAdvanceCountsAsPaidTowardsTheBill() {
         val lines = listOf(paid("adv", "2026-12-01", 30_000), sale("s", "2026-12-04", 125_000))
-        assertEquals(30_000L, BillEditRules.paidTowards(lines, "s", null))
+        assertEquals(30_000L, BillEditRules.paidTowards(lines, "s"))
     }
 
     @Test fun aFullyPaidBillCountsItsWholeAmount() {
         val lines = listOf(sale("s", "2026-12-04", 125_000), paid("p", today, 200_000))
-        assertEquals(125_000L, BillEditRules.paidTowards(lines, "s", null))
+        assertEquals(125_000L, BillEditRules.paidTowards(lines, "s"))
     }
 
     // ----- When an edit is refused -----

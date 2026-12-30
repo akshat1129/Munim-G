@@ -38,10 +38,10 @@ class BackupFormatV6Test {
     }
 
     @Test fun version5FileReadsAsBeforeWithNoEditMark() {
-        val json = JSONObject(BackupCodec.encode(sampleSnapshotWithCreditBills()))
+        val json = JSONObject(BackupCodec.encode(sampleSnapshotWithCreditBills(legacy = true)))
         json.put("formatVersion", 5)
         val decoded = BackupCodec.decode(json.toString())
-        assertEquals(sampleSnapshotWithCreditBills().copy(formatVersion = 5), decoded)
+        assertEquals(sampleSnapshotWithCreditBills(legacy = true).copy(formatVersion = 5), decoded)
         decoded.bills.forEach { assertNull(it.editedAt) }
         assertTrue(errors(decoded).isEmpty())
     }
@@ -51,7 +51,7 @@ class BackupFormatV6Test {
         val waitingId = s.registerEntries.first { !it.settledToday && it.pairedEntryId == null && it.billId == null }.id
         val waiting = s.copy(registerEntries = s.registerEntries.map { if (it.id == waitingId) it.copy(carriedOver = false) else it })
         val json = JSONObject(BackupCodec.encode(waiting))
-        assertEquals(7, json.getInt("formatVersion"))
+        assertEquals(8, json.getInt("formatVersion"))
         assertEquals(waiting, BackupCodec.decode(json.toString()))
         assertTrue(errors(waiting).toString(), errors(waiting).isEmpty())
 

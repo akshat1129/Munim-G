@@ -100,13 +100,22 @@ class BillEditDeviceTest {
 
         assertTrue(result is EditResult.Saved)
         val made = entries(saved.id)
-        assertEquals(listOf(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED), made.map { it.type })
-        assertEquals(listOf(90_000L, -40_000L), made.map { it.signedAmountPaise })
+        assertEquals(listOf(RegisterEntryType.CREDIT_SALE), made.map { it.type })
+        assertEquals(listOf(50_000L), made.map { it.signedAmountPaise })
         assertTrue(made.all { it.entryDate == billDay && it.partyId == suresh && it.note == "Bill #1" })
         assertEquals(50_000L, balance(suresh))
         val b = bill(saved.id)
         assertEquals(RegisterBook.LOCAL, b.creditBook)
         assertEquals(50_000L, b.creditPaise)
+    }
+
+    @Test fun aPartPaymentCannotCloseAnOlderSale() = runBlocking {
+        val older = bills.generate(cart(500), BillPayment.Credit, billDay)!!
+        bills.generate(cart(450), BillPayment.PartPaid(20_000, PaymentMode.UPI), billDay)!!
+        // No payment towards the earlier bill: it may still move to another customer.
+        assertTrue(bills.edit(older.id, cart(500, suresh, "Suresh Verma"), BillPayment.Credit, today) is EditResult.Saved)
+        assertEquals(25_000L, balance())
+        assertEquals(50_000L, balance(suresh))
     }
 
     @Test fun anEditBelowWhatWasPaidIsRefused() = runBlocking {
@@ -147,7 +156,7 @@ class BillEditDeviceTest {
 
     @Test fun creditToCashRemovesTheEntries() = runBlocking {
         val saved = bills.generate(cart(1_250), BillPayment.PartPaid(100_000, PaymentMode.UPI), billDay)!!
-        assertEquals(2, entries(saved.id).size)
+        assertEquals(25_000L, entries(saved.id).single().signedAmountPaise)
         assertTrue(bills.edit(saved.id, cart(1_250), BillPayment.Full(PaymentMode.UPI), today) is EditResult.Saved)
 
         assertTrue(entries(saved.id).isEmpty())
@@ -157,7 +166,7 @@ class BillEditDeviceTest {
         assertEquals(PaymentMode.UPI, b.paidMode)
         assertEquals(0L, b.creditPaise)
         assertNull(b.creditBook)
-        assertEquals(2, db.backupDao().audit().count { it.entityType == "register_entry" && it.action == "DELETED" })
+        assertEquals(1, db.backupDao().audit().count { it.entityType == "register_entry" && it.action == "DELETED" })
     }
 
     @Test fun anUnpaidCreditBillCanMoveToAnotherCustomer() = runBlocking {

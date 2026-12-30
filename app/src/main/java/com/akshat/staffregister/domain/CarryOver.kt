@@ -6,7 +6,7 @@ import com.akshat.staffregister.domain.model.RegisterEntryType
 enum class EntryPlace { WAITING, REGISTER, SETTLED }
 
 /**
- * An entry as one sum: a bill's sale with the part paid on it, or a payment with the discount let go
+ * An entry as one sum: a bill's unpaid sale, or a payment with the discount let go
  * with it. [netPaise] is signed as in the register: goods above zero, money below.
  */
 data class SettleItem(val id: String, val type: RegisterEntryType, val netPaise: Long, val date: String, val note: String? = null)

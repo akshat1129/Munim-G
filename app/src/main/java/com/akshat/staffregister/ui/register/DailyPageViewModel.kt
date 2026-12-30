@@ -61,7 +61,7 @@ class DailyPageViewModel(container: AppContainer) : ViewModel() {
             date = d,
             isToday = d >= Dates.today(),
             rows = rows.asReversed(),
-            totals = DailyPageLogic.totals(rows.map { RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday, it.entry.partyId) }),
+            totals = DailyPageLogic.totals(rows.map { RegisterLine(it.entry.entryDate, it.entry.type, it.entry.signedAmountPaise, it.entry.settledToday, it.entry.partyId, it.paidAtCheckout) }),
             parties = parties,
             recentIds = recent,
             waiting = waiting

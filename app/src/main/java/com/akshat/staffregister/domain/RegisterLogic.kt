@@ -15,7 +15,8 @@ data class RegisterLine(
     val signedAmountPaise: Long,
     val settledToday: Boolean = false,
     /** Whose entry it is: goods and money settled together are counted once. Null for a one-off name. */
-    val partyId: String? = null
+    val partyId: String? = null,
+    val paidAtCheckout: Long = 0
 )
 
 /** One row of the Register or Local list. */
@@ -246,7 +247,9 @@ object DailyPageLogic {
             }
         }
         return DailyTotals(
-            moneyInPaise = cash(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED),
+            // Settlement covers only the remainder, so the upfront payment always counts once.
+            moneyInPaise = lines.sumOf { it.paidAtCheckout } +
+                cash(RegisterEntryType.CREDIT_SALE, RegisterEntryType.PAYMENT_RECEIVED),
             moneyOutPaise = cash(RegisterEntryType.PURCHASE_ON_CREDIT, RegisterEntryType.PAYMENT_MADE)
         )
     }

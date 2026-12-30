@@ -35,14 +35,11 @@ object BillEditRules {
 
     /**
      * How much the customer has paid towards a credit bill since it was made: the part of its Credit
-     * sale ([saleId]) that the customer's other credits clear, oldest first (scope 7.1). The bill's
-     * own part-paid payment ([ownPaymentId]) is left out, because the edit sets it afresh.
-     * [lines] are the customer's entries in register order.
+     * sale that later payments clear. The sale already excludes the amount paid at checkout.
      */
-    fun paidTowards(lines: List<ClearingLine>, saleId: String, ownPaymentId: String?): Long {
-        val others = lines.filter { it.id != ownPaymentId }
-        val sale = others.firstOrNull { it.id == saleId } ?: return 0L
-        val status = Clearing.clear(others).bills[saleId] ?: return 0L
+    fun paidTowards(lines: List<ClearingLine>, saleId: String): Long {
+        val sale = lines.firstOrNull { it.id == saleId } ?: return 0L
+        val status = Clearing.clear(lines).bills[saleId] ?: return 0L
         return (sale.signedAmountPaise - status.duePaise).coerceAtLeast(0L)
     }
 

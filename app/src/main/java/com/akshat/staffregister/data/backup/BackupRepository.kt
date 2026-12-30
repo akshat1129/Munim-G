@@ -1,6 +1,7 @@
 package com.akshat.staffregister.data.backup
 
 import androidx.room.withTransaction
+import com.akshat.staffregister.domain.model.RegisterEntryType
 import com.akshat.staffregister.core.Dates
 import com.akshat.staffregister.data.local.AuditLogEntity
 import com.akshat.staffregister.data.local.StaffDatabase
@@ -97,6 +98,16 @@ class BackupRepository(
             throw SafetyCopyException(e)
         }
         val warnings = BackupValidator.wageLinkMismatches(snapshot)
+        // Formats 5–7 stored the checkout payment as a second row. Keep the original sale id
+        // and its place on the Daily Panna or in the register, just like the Room upgrade.
+        val entries = if (snapshot.formatVersion in 5..7) {
+            val bills = snapshot.bills.associateBy { it.id }
+            snapshot.registerEntries.mapNotNull { entry ->
+                val bill = entry.billId?.let { bills.getValue(it) } ?: return@mapNotNull entry
+                if (entry.type == RegisterEntryType.CREDIT_SALE) entry.copy(signedAmountPaise = bill.creditPaise)
+                else null
+            }
+        } else snapshot.registerEntries
         val attendanceOnly = snapshot.isAttendanceOnly
         val keepCatalogue = !snapshot.hasCatalogue
         val keepBills = !snapshot.hasBills
@@ -141,7 +152,7 @@ class BackupRepository(
             }
             if (!attendanceOnly) {
                 dao.insertParties(snapshot.parties)
-                dao.insertRegisterEntries(snapshot.registerEntries)
+                dao.insertRegisterEntries(entries)
             }
             if (!keepCatalogue) {
                 dao.insertItemCategories(snapshot.itemCategories)
@@ -158,7 +169,7 @@ class BackupRepository(
             val registerPart = if (attendanceOnly) {
                 "register kept (version 1 file)"
             } else {
-                "${snapshot.parties.size} parties, ${snapshot.registerEntries.size} register entries"
+                "${snapshot.parties.size} parties, ${entries.size} register entries"
             }
             val cataloguePart = if (keepCatalogue) "item list kept" else "${snapshot.items.size} items"
             val billPart = if (keepBills) "bills kept" else "${snapshot.bills.size} bills"
@@ -178,7 +189,7 @@ class BackupRepository(
             entries = snapshot.ledger.count { it.attendanceRecordId == null },
             wageLinkWarnings = warnings.size,
             parties = snapshot.parties.size,
-            registerEntries = snapshot.registerEntries.size,
+            registerEntries = entries.size,
             attendanceOnly = attendanceOnly,
             items = snapshot.items.size,
             catalogueKept = keepCatalogue,
