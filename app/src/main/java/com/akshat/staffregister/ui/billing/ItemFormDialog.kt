@@ -83,9 +83,13 @@ fun ItemFormDialog(
     onSave: (ItemDraft) -> Unit,
     onArchiveToggle: () -> Unit,
     onDelete: () -> Unit,
-    onAddCategory: (name: String, onAdded: (String?) -> Unit) -> Unit
+    onAddCategory: (name: String, onAdded: (String?) -> Unit) -> Unit,
+    initialName: String = "",
+    fromBill: Boolean = false,
+    saving: Boolean = false,
+    saveError: String? = null
 ) {
-    var name by rememberSaveable { mutableStateOf(editing?.name ?: "") }
+    var name by rememberSaveable { mutableStateOf(editing?.name ?: initialName) }
     var unit by rememberSaveable { mutableStateOf(editing?.pricingUnit ?: PricingUnit.KG) }
     var packLabel by rememberSaveable { mutableStateOf(editing?.packLabel ?: "") }
     var price by rememberSaveable { mutableStateOf(editing?.pricePaise?.let(::paiseToInput) ?: "") }
@@ -109,7 +113,7 @@ fun ItemFormDialog(
         return d.takeIf { error == null }
     }
 
-    GrowInDialog(origin = origin, onDismiss = onDismiss) {
+    GrowInDialog(origin = origin, onDismiss = { if (!saving) onDismiss() }) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = cs.surfaceContainerHigh,
@@ -118,6 +122,9 @@ fun ItemFormDialog(
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
                 Text(if (editing == null) "Add item" else "Edit item", style = MaterialTheme.typography.headlineSmall)
+                if (fromBill) {
+                    Text("Save to Items, then choose the quantity for this bill.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (added > 0) {
                     Text(
                         if (added == 1) "1 item added" else "$added items added",
@@ -211,7 +218,7 @@ fun ItemFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Category", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                Text("Category (optional)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = categoryId == null, onClick = { categoryId = null }, label = { Text("None") })
                     categories.forEach { c ->
@@ -219,7 +226,7 @@ fun ItemFormDialog(
                     }
                     AssistChip(
                         onClick = { showNewCategory = true },
-                        label = { Text("New") },
+                        label = { Text("New category") },
                         leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) }
                     )
                 }
@@ -231,9 +238,14 @@ fun ItemFormDialog(
                     }
                 }
 
+                if (saveError != null) Text(saveError, color = cs.error)
                 DialogButtons(Modifier.fillMaxWidth().padding(top = if (editing == null) 16.dp else 0.dp)) {
-                    TextButton(onClick = onDismiss) { Text(if (added > 0) "Done" else "Cancel") }
-                    if (editing == null) {
+                    TextButton(onClick = onDismiss, enabled = !saving) { Text(if (added > 0) "Done" else "Cancel") }
+                    if (fromBill) {
+                        TextButton(enabled = !saving, onClick = { checked()?.let { onAdd(it, false) } }) {
+                            Text(if (saving) "Saving…" else "Save item")
+                        }
+                    } else if (editing == null) {
                         TextButton(onClick = {
                             checked()?.let { d ->
                                 onAdd(d, true)

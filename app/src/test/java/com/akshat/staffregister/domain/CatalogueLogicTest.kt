@@ -25,6 +25,32 @@ class CatalogueLogicTest {
 
     private fun names(list: List<CatalogueItem>) = list.map { it.name }
 
+    @Test fun repeatPickMovesToFrontEvenIfTheCartMergedTheLine() {
+        val order = listOf("1", "2", "3", "4", "5")
+        val merged = RecentItems.promote(order, "4")
+        assertEquals(listOf("4", "1", "2", "3", "5"), merged)
+        assertEquals(merged, RecentItems.promote(merged, "4"))
+        assertEquals(listOf("6", "4", "1", "2", "3"), RecentItems.promote(merged, "6"))
+    }
+
+    @Test fun oldDraftsStartWithLastDistinctItemsAndIgnoreManualLines() {
+        fun line(id: String?) = CartLine(id, "Tea", PricingUnit.KG, null, 500, 1_000, 500)
+        val draft = Cart(lines = listOf(line("a"), line("b"), line(null), line("a"), line("c")))
+        assertEquals(listOf("c", "a", "b"), RecentItems.fromDraft(draft))
+    }
+
+    @Test fun recentPicksUseTheLivePriceAndSkipDeletedArchivedAndAbandonedItems() {
+        val active = items.filterNot { it.id == "3" || it.id == "4" }.associateBy { it.id }
+        val line = CartLine("5", "Old oil", PricingUnit.LITRE, null, 14_000, 1_000, 14_000)
+        val picks = listOf("5", "4", "3", "6", "2")
+        val saved = listOf("1", "2", "7")
+        val shown = RecentItems.forBill(active, picks, Cart(lines = listOf(line)), saved)
+        assertEquals(listOf("5", "2", "1", "7"), shown.map { it.id })
+        assertEquals(18_000L, shown.first().pricePaise)
+        assertEquals(listOf("2", "1", "7"), RecentItems.forBill(active, picks, Cart(), saved).map { it.id })
+        assertTrue(RecentItems.forBill(active, emptyList(), Cart(), emptyList()).isEmpty())
+    }
+
     // ----- units -----
 
     @Test fun looseAndPackedUnits() {

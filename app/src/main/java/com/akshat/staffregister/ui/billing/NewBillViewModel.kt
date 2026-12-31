@@ -8,6 +8,7 @@ import com.akshat.staffregister.data.repository.EditResult
 import com.akshat.staffregister.data.repository.PartyDraft
 import com.akshat.staffregister.data.repository.SavedBill
 import com.akshat.staffregister.data.repository.payment
+import com.akshat.staffregister.data.repository.toCatalogueItem
 import com.akshat.staffregister.data.repository.toCart
 import com.akshat.staffregister.domain.BillEditRules
 import com.akshat.staffregister.domain.BillCustomer
@@ -19,10 +20,12 @@ import com.akshat.staffregister.domain.BillTotals
 import com.akshat.staffregister.domain.Cart
 import com.akshat.staffregister.domain.CartError
 import com.akshat.staffregister.domain.CartLine
+import com.akshat.staffregister.domain.RecentItems
 import com.akshat.staffregister.domain.CatalogueCategory
 import com.akshat.staffregister.domain.CatalogueItem
 import com.akshat.staffregister.domain.CatalogueSearch
 import com.akshat.staffregister.domain.CategoryFilter
+import com.akshat.staffregister.domain.ItemDraft
 import com.akshat.staffregister.domain.PartySummary
 import com.akshat.staffregister.domain.model.PartyType
 import com.akshat.staffregister.domain.model.RegisterBook
@@ -42,6 +45,10 @@ data class NewBillUiState(
     val filter: CategoryFilter = CategoryFilter.All,
     /** Items offered under the search box: only while searching or with a category chip chosen. */
     val picks: List<CatalogueItem> = emptyList(),
+    val recentItems: List<CatalogueItem> = emptyList(),
+    // The add form also needs archived names for duplicate warnings and empty categories.
+    val allItems: List<CatalogueItem> = emptyList(),
+    val allCategories: List<CatalogueCategory> = emptyList(),
     val categories: List<CatalogueCategory> = emptyList(),
     val hasUncategorised: Boolean = false,
     val activeItemCount: Int = 0,
@@ -90,10 +97,23 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
     private val filter = MutableStateFlow<CategoryFilter>(CategoryFilter.All)
     private val saving = MutableStateFlow(false)
 
+    private val repo = container.catalogueRepository
+    private data class PriceList(
+        val all: List<CatalogueItem>,
+        val categories: List<CatalogueCategory>,
+        val history: List<String>
+    ) {
+        val active = all.filterNot { it.isArchived }
+        val byId = active.associateBy { it.id }
+        val prices = active.associate { it.id to it.pricePaise }
+        val chips = categories.filter { c -> active.any { it.categoryId == c.id } }
+    }
+
     private val catalogue = combine(
-        container.catalogueRepository.observeItems(),
-        container.catalogueRepository.observeCategories()
-    ) { items, cats -> items.filter { !it.isArchived } to cats }
+        repo.observeItems(), repo.observeCategories(), repo.observeRecentItemIds()
+    ) { all, categories, ids ->
+        PriceList(all, categories, ids)
+    }.combine(store.recentIds) { list, picks -> list to picks }
 
     private val customers = combine(
         container.registerRepository.observeParties(),
@@ -101,10 +121,11 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
     ) { parties, recent -> parties.filter { it.type == PartyType.CUSTOMER } to recent }
 
     val uiState: StateFlow<NewBillUiState> =
-        combine(cart, query, filter, catalogue, customers) { c, q, f, (items, cats), (parties, recent) ->
+        combine(cart, query, filter, catalogue, customers) { c, q, f, (list, confirmed), (parties, recent) ->
+            val items = list.active
             val chip = when (f) {
-                is CategoryFilter.Only -> if (cats.any { it.id == f.categoryId }) f else CategoryFilter.All
-                CategoryFilter.None -> if (items.any { it.categoryId == null }) f else CategoryFilter.All
+                is CategoryFilter.Only -> if (list.chips.any { it.id == f.categoryId }) f else CategoryFilter.All
+                CategoryFilter.None -> if (list.chips.isNotEmpty() && items.any { it.categoryId == null }) f else CategoryFilter.All
                 CategoryFilter.All -> f
             }
             val picking = q.isNotBlank() || chip != CategoryFilter.All
@@ -116,10 +137,13 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
                 filter = chip,
                 picks = if (picking) CatalogueSearch.apply(items, q, chip) else emptyList(),
                 // Only categories with something on sale get a chip here.
-                categories = cats.filter { c -> items.any { it.categoryId == c.id } },
+                categories = list.chips,
+                allCategories = list.categories,
+                allItems = list.all,
+                recentItems = if (picking) emptyList() else RecentItems.forBill(list.byId, confirmed, c, list.history),
                 hasUncategorised = items.any { it.categoryId == null },
                 activeItemCount = items.size,
-                listPrices = items.associate { it.id to it.pricePaise },
+                listPrices = list.prices,
                 customers = parties,
                 recentPartyIds = recent
             )
@@ -152,6 +176,19 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
         if (editBillId == null) store.save(cart.value)
     }
 
+    fun addCategory(name: String, onAdded: (String?) -> Unit) {
+        viewModelScope.launch { onAdded(repo.addCategory(name)) }
+    }
+
+    /** Save to the shop list first. Only confirmation in LineDialog changes this bill. */
+    fun createItem(draft: ItemDraft, onSaved: (CatalogueItem?) -> Unit) {
+        viewModelScope.launch {
+            val id = repo.addItem(draft)
+            val saved = id?.let { repo.getItem(it)?.toCatalogueItem() }
+            onSaved(saved?.takeUnless { it.isArchived })
+        }
+    }
+
     fun setQuery(value: String) { query.value = value }
 
     fun setFilter(value: CategoryFilter) { filter.value = value }
@@ -159,14 +196,16 @@ class NewBillViewModel(container: AppContainer, private val editBillId: String? 
     /** Adds a line; the search is cleared so the cart shows again. */
     fun addLine(line: CartLine) {
         change { BillMath.add(it, line) }
+        line.itemId?.let(store::recordPick)
         query.value = ""
         filter.value = CategoryFilter.All
     }
 
     fun replaceLine(index: Int, line: CartLine) = change { BillMath.replace(it, index, line) }
 
-    fun removeLine(index: Int): CartLine? {
+    fun removeLine(index: Int, expected: CartLine? = null): CartLine? {
         val line = cart.value.lines.getOrNull(index) ?: return null
+        if (expected != null && line !== expected) return null
         change { BillMath.remove(it, index) }
         return line
     }

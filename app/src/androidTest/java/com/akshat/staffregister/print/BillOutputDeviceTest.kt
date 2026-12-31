@@ -1,6 +1,9 @@
 package com.akshat.staffregister.print
 
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import java.io.File
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,11 +27,23 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BillOutputDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val gallery = BillGallery(context)
+    private val pictures = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        requireNotNull(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES))
+    } else null
+    private val gallery = BillGallery(context, pictures)
     private val saved = mutableListOf<String>()
 
     @After fun removeTestImages() {
-        saved.forEach { runCatching { context.contentResolver.delete(Uri.parse(it), null, null) } }
+        saved.forEach { deleteImage(it) }
+    }
+
+    private fun deleteImage(value: String) {
+        val uri = Uri.parse(value)
+        if (pictures != null) {
+            val file = File(requireNotNull(uri.path))
+            check(file.canonicalFile.startsWith(pictures.canonicalFile))
+            if (file.exists()) check(file.delete())
+        } else context.contentResolver.delete(uri, null, null)
     }
 
     @Test fun pictureIsExactlyThePrintersWidth() {
@@ -99,17 +114,26 @@ class BillOutputDeviceTest {
     @Test fun anImageThatWasDeletedIsSavedAfresh() {
         val png = BillImage.png(BillImage.render(listOf(PrintLine("Bill #9002")), PaperWidth.MM58))
         val (_, uri) = gallery.save(png, "B3 Test Bills", "2026-12-06", 9002, existing = null)
-        context.contentResolver.delete(Uri.parse(uri!!), null, null)
+        deleteImage(uri!!)
         val (result, fresh) = gallery.save(png, "B3 Test Bills", "2026-12-06", 9002, existing = uri)
         assertEquals(ImageResult.SAVED, result)
         saved += fresh!!
-        assertNotEquals(uri, fresh)
+        // File URIs reuse the original path. MediaStore assigns a new content id.
+        if (pictures == null) assertNotEquals(uri, fresh) else {
+            assertEquals(uri, fresh)
+            org.junit.Assert.assertArrayEquals(png, File(Uri.parse(fresh).path!!).readBytes())
+        }
     }
 
-    private fun pathOf(uri: String): Pair<String, String> =
-        context.contentResolver.query(
+    private fun pathOf(uri: String): Pair<String, String> {
+        if (pictures != null) {
+            val file = File(requireNotNull(Uri.parse(uri).path))
+            return "Pictures/" + file.parentFile!!.relativeTo(pictures).path + "/" to file.name
+        }
+        return context.contentResolver.query(
             Uri.parse(uri),
             arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DISPLAY_NAME),
             null, null, null
         )!!.use { c -> c.moveToFirst(); c.getString(0) to c.getString(1) }
+    }
 }

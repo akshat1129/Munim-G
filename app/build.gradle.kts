@@ -21,12 +21,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Instrumentation can reset preferences. Always target a separate installation.
+    testBuildType = "phoneQa"
     buildTypes {
         // Debug builds get their own app id so they can sit beside the signed release app on a
         // phone or emulator without replacing it (or its data).
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+        }
+        create("phoneQa") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".phoneqa"
+            versionNameSuffix = "-phone-qa"
+            matchingFallbacks += listOf("debug")
         }
         release {
             optimization {
@@ -71,7 +79,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    add("phoneQaImplementation", libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

@@ -14,6 +14,30 @@ data class CatalogueItem(
     val isArchived: Boolean
 )
 
+/** Confirmed picks outrank saved history. An item can occupy only one place, even for loose lines. */
+object RecentItems {
+    const val LIMIT = 5
+
+    /** Drafts saved before pick tracking only have line order; prefer the last occurrence. */
+    fun fromDraft(cart: Cart): List<String> =
+        cart.lines.asReversed().mapNotNull { it.itemId }.distinct().take(LIMIT)
+
+    fun promote(previous: List<String>, id: String): List<String> =
+        (listOf(id) + previous.filterNot { it == id }).take(LIMIT)
+
+    fun forBill(
+        active: Map<String, CatalogueItem>,
+        confirmed: List<String>,
+        cart: Cart,
+        history: List<String>
+    ): List<CatalogueItem> {
+        // Opening an old bill is not a new use. Drop abandoned picks unless a sale still backs them.
+        val inCart = cart.lines.mapNotNull { it.itemId }.toSet()
+        val eligible = confirmed.filter { it in inCart || it in history }
+        return (eligible + history).distinct().mapNotNull(active::get).take(LIMIT)
+    }
+}
+
 /** An owner-made category. Lower [sortOrder] comes first in the chips. */
 data class CatalogueCategory(val id: String, val name: String, val sortOrder: Int)
 

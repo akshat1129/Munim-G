@@ -19,10 +19,15 @@ import java.io.File
  * so each date shows up as a device folder. Android 10 and newer need no permission; Android 8 and 9
  * need the storage permission.
  */
-class BillGallery(private val context: Context) {
+class BillGallery internal constructor(
+    private val context: Context,
+    // Device tests use their own Pictures folder on Android 8/9, without access to shared storage.
+    private val privatePictures: File?
+) {
+    constructor(context: Context) : this(context, null)
 
     fun needsPermission(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+        privatePictures == null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
 
     /**
@@ -77,11 +82,13 @@ class BillGallery(private val context: Context) {
 
     @Suppress("DEPRECATION")
     private fun saveToFile(png: ByteArray, folder: String, billDate: String, number: Int): String? {
-        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val pictures = privatePictures ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
         val dir = File(pictures, "${BillImageNames.folder(folder)}/$billDate").apply { mkdirs() }
         val file = File(dir, BillImageNames.fileName(number))
         file.writeBytes(png)
-        MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/png"), null)
+        if (privatePictures == null) {
+            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/png"), null)
+        }
         return Uri.fromFile(file).toString()
     }
 

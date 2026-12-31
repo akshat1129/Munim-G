@@ -10,6 +10,7 @@ import com.akshat.staffregister.domain.CatalogueCategory
 import com.akshat.staffregister.domain.CatalogueItem
 import com.akshat.staffregister.domain.CatalogueRules
 import com.akshat.staffregister.domain.ItemDraft
+import com.akshat.staffregister.domain.RecentItems
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -24,6 +25,9 @@ fun ItemCategoryEntity.toCatalogueCategory() = CatalogueCategory(id, name, sortO
  */
 class CatalogueRepository(private val db: StaffDatabase) {
     private val dao get() = db.catalogueDao()
+
+    /** Fallback when the owner has not picked five items at the counter yet. */
+    fun observeRecentItemIds(): Flow<List<String>> = dao.observeRecentItemIds(RecentItems.LIMIT)
 
     /** Every item, archived included, alphabetical. */
     fun observeItems(): Flow<List<CatalogueItem>> = dao.observeItems().map { list -> list.map { it.toCatalogueItem() } }

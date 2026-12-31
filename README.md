@@ -95,12 +95,24 @@ Open the project in Android Studio, or use the Gradle wrapper:
 ```bash
 ./gradlew :app:assembleDebug              # build a debug APK
 ./gradlew :app:testDebugUnitTest          # unit tests
-./gradlew :app:connectedDebugAndroidTest  # device tests (needs an emulator or phone)
-./gradlew :app:installPreview             # release speed, installed over the debug app
 ```
 
-Debug builds install alongside release builds (application id suffix `.debug`). Running the device
-tests reinstalls the debug app, which clears its data.
+Device tests use **Munim G Tests** (the `phoneQa` build), with separate app storage. On Windows,
+connect the authorised RMX1833 by USB, unlock it, and use the serial from `adb devices -l`.
+Replace `PHONE_SERIAL` below with that serial. Set `JAVA_HOME` to Android Studio's JBR and `ANDROID_HOME` to the local Android SDK.
+
+```powershell
+.\tools\phone-tests.ps1 -Serial PHONE_SERIAL                   # unit tests + full phone suite
+.\tools\phone-tests.ps1 -Serial PHONE_SERIAL -CartOnly         # build and check the cart
+.\tools\phone-tests.ps1 -Serial PHONE_SERIAL -CartOnly -Rerun  # same installed QA build, no rebuild
+```
+
+The runner targets only the named phone, verifies both APK identifiers and the instrumentation
+target, and preserves the regular debug installation. Keep sample data in the test app.
+For the next UI flow, follow `CartDeleteTest`: open the screen directly with known test data,
+find controls by name, perform gestures relative to the row, and assert visible and saved state.
+Use screenshots for visual review or unexpected failures. On Android 8–9 the receipt tests use
+the test app’s own Pictures directory. Shared gallery permission still needs a separate manual check.
 
 Google Drive backup needs a Google Cloud OAuth client for the app's package name and signing key
 before sign-in works; everything else runs without it.

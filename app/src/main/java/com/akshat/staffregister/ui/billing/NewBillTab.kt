@@ -29,6 +29,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.key
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,12 +52,22 @@ import androidx.compose.material3.MaterialTheme
 import com.akshat.staffregister.ui.common.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.akshat.staffregister.ui.common.LocalPageShowing
 import androidx.compose.material3.Text
 import com.akshat.staffregister.ui.common.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,6 +98,10 @@ import com.akshat.staffregister.ui.common.rememberRetained
 
 private sealed interface NewBillDialog {
     val origin: Offset?
+    class Create(val name: String, val categoryId: String?, override val origin: Offset?) : NewBillDialog {
+        var busy by mutableStateOf(false)
+        var error by mutableStateOf<String?>(null)
+    }
     data class Line(val target: LineTarget, override val origin: Offset?) : NewBillDialog
     /** [forCredit]: opened from the payment dialog's credit page, which it returns to. */
     data class Customer(override val origin: Offset?, val forCredit: PaymentStep? = null) : NewBillDialog
@@ -116,8 +136,18 @@ fun NewBillTab(
     val focusManager = LocalFocusManager.current
     // Retained, so an open line, discount or payment dialog survives the screen being rebuilt (Phase S2).
     var dialog by rememberRetained<NewBillDialog?>("new-bill-dialog") { null }
+    fun choose(item: CatalogueItem, origin: Offset?) {
+        focusManager.clearFocus()
+        dialog = NewBillDialog.Line(
+            LineTarget(item.id, item.name, item.pricingUnit, item.packLabel, item.pricePaise), origin
+        )
+    }
     val cart = state.cart
     val lineKeys = rememberCartLineKeys(cart.lines)
+    // The pager keeps both tabs composed. A revealed action belongs only to this visible cart.
+    var openLine by remember(cart.lines, state.isPicking, LocalPageShowing.current, dialog) {
+        mutableStateOf<Long?>(null)
+    }
     val editing = state.editing
     /** The bill just generated, shown rolling out of the printer until Start a new bill (Phase U1). */
     var rolledOut by remember { mutableStateOf<SavedBill?>(null) }
@@ -142,8 +172,8 @@ fun NewBillTab(
         }
     }
 
-    fun removeLine(index: Int) {
-        val line = vm.removeLine(index) ?: return
+    fun removeLine(index: Int, expected: CartLine? = null) {
+        val line = vm.removeLine(index, expected) ?: return
         showMessage("${line.itemName} removed", "Undo") { vm.reinsertLine(index, line) }
     }
 
@@ -175,25 +205,44 @@ fun NewBillTab(
                 }
             }
             item(key = "search") {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = vm::setQuery,
-                    placeholder = { Text("Add item: search", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = cs.primary) },
-                    trailingIcon = {
-                        if (state.query.isNotEmpty()) {
-                            IconButton(onClick = { vm.setQuery("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-                        }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = cs.surfaceContainer,
-                        focusedContainerColor = cs.surfaceContainer,
-                        unfocusedBorderColor = cs.primary.copy(alpha = 0.55f)
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = vm::setQuery,
+                        placeholder = { Text("Search items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = cs.primary) },
+                        trailingIcon = {
+                            if (state.query.isNotEmpty()) {
+                                IconButton(onClick = { vm.setQuery("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
+                            }
+                        },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = cs.surfaceContainer,
+                            focusedContainerColor = cs.surfaceContainer,
+                            unfocusedBorderColor = cs.primary.copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    val tracker = rememberOriginTracker()
+                    TextButton(
+                        onClick = {
+                            tracker.mark()
+                            focusManager.clearFocus()
+                            dialog = NewBillDialog.Create(
+                                state.query.trim(), (state.filter as? CategoryFilter.Only)?.categoryId, tracker.screenCenter
+                            )
+                        },
+                        modifier = tracker.modifier.padding(start = 4.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Text("Add item")
+                    }
+                }
             }
             if (state.categories.isNotEmpty()) {
                 item(key = "chips") {
@@ -217,7 +266,7 @@ fun NewBillTab(
             if (state.activeItemCount == 0) {
                 item(key = "noItems") {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("The item list is empty. Add the shop's items with their prices first.", color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Text("Tap Add item to save your first item and price.", color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
                         OutlinedButton(onClick = onOpenItems, modifier = Modifier.padding(top = 8.dp)) { Text("Open item list") }
                     }
                 }
@@ -228,13 +277,11 @@ fun NewBillTab(
                     }
                 }
                 items(state.picks, key = { "pick-" + it.id }) { item ->
-                    PickRow(item) { origin ->
-                        focusManager.clearFocus()
-                        dialog = NewBillDialog.Line(
-                            LineTarget(item.id, item.name, item.pricingUnit, item.packLabel, item.pricePaise),
-                            origin
-                        )
-                    }
+                    PickRow(item) { origin -> choose(item, origin) }
+                }
+            } else if (state.recentItems.isNotEmpty()) {
+                item(key = "recent") {
+                    RecentItemsGrid(state.recentItems, ::choose)
                 }
             }
 
@@ -258,8 +305,11 @@ fun NewBillTab(
                 }
                 // Steady keys (Phase S2): removing a line no longer re-keys every line below it.
                 itemsIndexed(cart.lines, key = { i, _ -> "line-${lineKeys.getOrElse(i) { -1L - i }}" }) { index, line ->
+                    val lineKey = lineKeys[index]
                     CartLineRow(
                         line = line,
+                        revealed = openLine == lineKey,
+                        onReveal = { openLine = if (it) lineKey else null },
                         fresh = line === state.cart.lines.lastOrNull() && line === lastAdded,
                         modifier = Modifier.animateItem(),
                         onClick = { origin ->
@@ -271,7 +321,13 @@ fun NewBillTab(
                                 origin
                             )
                         },
-                        onRemove = { removeLine(index) }
+                        onRemove = {
+                            // A second tap during the removal animation must not hit the next line.
+                            if (openLine == lineKey) {
+                                openLine = null
+                                removeLine(index, line)
+                            }
+                        }
                     )
                 }
                 item(key = "totals") {
@@ -284,10 +340,11 @@ fun NewBillTab(
                         modifier = tracker.modifier
                     )
                 }
-            } else if (!state.isPicking && state.activeItemCount > 0) {
+            } else if (!state.isPicking && state.activeItemCount > 0 && state.recentItems.isEmpty()) {
                 item(key = "hint") {
                     Text(
-                        "Search for an item or pick a category, then tap the item to add it.",
+                        if (state.categories.isEmpty()) "Search by name or tap Add item to create one."
+                        else "Search by name or tap a category to browse items.",
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(24.dp)
@@ -331,6 +388,31 @@ fun NewBillTab(
 
     when (val d = dialog) {
         null -> Unit
+        is NewBillDialog.Create -> ItemFormDialog(
+            editing = null,
+            existing = state.allItems,
+            categories = state.allCategories,
+            initialCategoryId = d.categoryId,
+            initialName = d.name,
+            fromBill = true,
+            saving = d.busy,
+            saveError = d.error,
+            origin = d.origin,
+            onDismiss = { dialog = null },
+            onAdd = { draft, _ ->
+                if (!d.busy) {
+                    d.busy = true
+                    d.error = null
+                    vm.createItem(draft) { item ->
+                        d.busy = false
+                        if (item == null) d.error = "Check the item and category, then try again."
+                        else if (dialog === d) choose(item, d.origin)
+                    }
+                }
+            },
+            onSave = {}, onArchiveToggle = {}, onDelete = {},
+            onAddCategory = vm::addCategory
+        )
         is NewBillDialog.Line -> LineDialog(
             target = d.target,
             origin = d.origin,
@@ -411,6 +493,56 @@ fun NewBillTab(
     }
 }
 
+/** Fit all five choices above the cart without competing with the Bills pager for a swipe. */
+@Composable
+private fun RecentItemsGrid(items: List<CatalogueItem>, choose: (CatalogueItem, Offset?) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text("Recently used", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth / LocalDensity.current.fontScale >= 320.dp) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items.chunked(columns).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row.forEach { item ->
+                            key(item.id) {
+                                val tracker = rememberOriginTracker()
+                                Surface(
+                                    onClick = { tracker.mark(); choose(item, tracker.screenCenter) },
+                                    modifier = tracker.modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = cs.surfaceContainer,
+                                    border = BorderStroke(1.dp, cs.outlineVariant)
+                                ) {
+                                    Column(
+                                        Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            item.name, style = MaterialTheme.typography.labelLarge,
+                                            color = cs.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis
+                                        )
+                                        FitText(
+                                            CatalogueRules.priceLabel(item),
+                                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** An item offered under the search box. */
 @Composable
 private fun PickRow(item: CatalogueItem, onClick: (Offset?) -> Unit) {
@@ -432,31 +564,54 @@ private fun PickRow(item: CatalogueItem, onClick: (Offset?) -> Unit) {
     }
 }
 
-/** One cart line: tap to change, swipe either way to remove. */
+/** A horizontal gesture only reveals or hides an action. Deleting always needs a separate tap. */
 @Composable
-private fun CartLineRow(line: CartLine, fresh: Boolean, onClick: (Offset?) -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CartLineRow(
+    line: CartLine,
+    fresh: Boolean,
+    revealed: Boolean,
+    onReveal: (Boolean) -> Unit,
+    onClick: (Offset?) -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val cs = MaterialTheme.colorScheme
     val tracker = rememberOriginTracker()
-    val swipe = rememberSwipeToDismissBoxState()
-    SwipeToDismissBox(
-        state = swipe,
-        onDismiss = { onRemove() },
-        backgroundContent = {
-            Box(
-                Modifier.fillMaxSize()
-                    .background(cs.errorContainer)
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) { Icon(Icons.Default.Delete, contentDescription = null, tint = cs.onErrorContainer) }
-        },
-        modifier = modifier.fillMaxWidth()
+    val threshold = with(LocalDensity.current) { 36.dp.toPx() }
+    var distance by remember { mutableFloatStateOf(0f) }
+    val drag = rememberDraggableState { distance += it }
+    Row(
+        modifier.fillMaxWidth().height(IntrinsicSize.Min)
+            .draggable(
+                state = drag,
+                orientation = Orientation.Horizontal,
+                onDragStarted = { distance = 0f },
+                onDragStopped = {
+                    when {
+                        distance <= -threshold -> onReveal(true)
+                        distance >= threshold -> onReveal(false)
+                    }
+                }
+            ),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             tracker.modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .background(cs.background)
                 .freshGlow(fresh)
-                .clickable { tracker.mark(); onClick(tracker.screenCenter) }
+                .semantics {
+                    customActions = listOf(CustomAccessibilityAction(if (revealed) "Hide delete" else "Show delete") {
+                        onReveal(!revealed)
+                        true
+                    })
+                }
+                .clickable {
+                    if (revealed) onReveal(false) else {
+                        tracker.mark()
+                        onClick(tracker.screenCenter)
+                    }
+                }
         ) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -467,6 +622,22 @@ private fun CartLineRow(line: CartLine, fresh: Boolean, onClick: (Offset?) -> Un
                 MoneyText(formatInrExact(line.amountPaise), style = MoneyStyle.copy(fontSize = 18.sp), modifier = Modifier.maxWidthFraction(0.45f))
             }
             LedgerRule()
+        }
+        AnimatedVisibility(
+            visible = revealed,
+            enter = expandHorizontally(expandFrom = Alignment.End),
+            exit = shrinkHorizontally(shrinkTowards = Alignment.End)
+        ) {
+            Row(
+                Modifier.fillMaxHeight().heightIn(min = 48.dp).background(cs.error)
+                    .clickable(enabled = revealed, role = Role.Button, onClick = onRemove)
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null, tint = cs.onError, modifier = Modifier.size(18.dp))
+                Text("Delete", color = cs.onError, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

@@ -4,7 +4,12 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.akshat.staffregister.data.local.StaffDatabase
+import com.akshat.staffregister.data.repository.BillRepository
 import com.akshat.staffregister.data.repository.CatalogueRepository
+import com.akshat.staffregister.domain.BillPayment
+import com.akshat.staffregister.domain.Cart
+import com.akshat.staffregister.domain.CartLine
+import com.akshat.staffregister.domain.model.PaymentMode
 import com.akshat.staffregister.domain.CatalogueSearch
 import com.akshat.staffregister.domain.CategoryFilter
 import com.akshat.staffregister.domain.ItemDraft
@@ -37,6 +42,31 @@ class CatalogueRepositoryTest {
 
     private suspend fun items() = repo.observeItems().first()
     private suspend fun audit(type: String) = db.backupDao().audit().filter { it.entityType == type }
+
+    @Test fun recentItemsFollowSavedBillsAndLiveCatalogueChanges() = runBlocking {
+        val bills = BillRepository(db)
+        val date = "2026-12-26"
+        val cash = BillPayment.Full(PaymentMode.CASH)
+        suspend fun recent() = repo.observeRecentItemIds().first()
+        val ids = (1..7).map { repo.addItem(ItemDraft("Item $it", null, PricingUnit.PIECE, null, 1000L))!! }
+        fun cart(vararg picks: Int) = Cart(lines = picks.map {
+            CartLine(ids[it], "Item ${it + 1}", PricingUnit.PIECE, null, 1_000, 1_000, 1_000)
+        })
+        assertTrue(recent().isEmpty())
+        val old = bills.generate(cart(0, 1, 2, 3, 4, 5), cash, date)!!
+        assertEquals(listOf(5, 4, 3, 2, 1).map(ids::get), recent())
+        val newest = bills.generate(cart(1, 3, 1), cash, date)!!
+        assertEquals(listOf(1, 3, 5, 4, 2).map(ids::get), recent())
+        assertTrue(bills.cancel(newest.id))
+        assertEquals(listOf(5, 4, 3, 2, 1).map(ids::get), recent())
+        repo.setArchived(ids[5], true)
+        assertEquals(listOf(4, 3, 2, 1, 0).map(ids::get), recent())
+        repo.deleteItem(ids[4])
+        assertEquals(listOf(3, 2, 1, 0).map(ids::get), recent())
+        bills.generate(cart(2), cash, date)!!
+        bills.edit(old.id, cart(6), cash, date)
+        assertEquals(listOf(ids[2], ids[6]), recent())
+    }
 
     @Test fun commonItemsAreEnteredAndSearchable() = runBlocking {
         val grains = repo.addCategory("Grains")!!

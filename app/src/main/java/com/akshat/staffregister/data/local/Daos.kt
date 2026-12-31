@@ -301,6 +301,24 @@ interface RegisterDao {
 
 @Dao
 interface CatalogueDao {
+    /** Last saved sale per active item. Editing an older bill keeps its original bill number. */
+    @Query("""
+        WITH last_sale AS (
+            SELECT l.itemId, MAX(b.billNumber) AS lastNumber
+            FROM bill_lines l JOIN bills b ON b.id = l.billId
+            JOIN items i ON i.id = l.itemId
+            WHERE b.status = 'ACTIVE' AND i.isArchived = 0
+            GROUP BY l.itemId
+        )
+        SELECT s.itemId FROM last_sale s JOIN bills b ON b.billNumber = s.lastNumber
+        JOIN bill_lines l ON l.billId = b.id AND l.itemId = s.itemId
+        GROUP BY s.itemId, s.lastNumber
+        ORDER BY s.lastNumber DESC, MAX(l.lineNo) DESC, s.itemId
+        LIMIT :limit
+    """)
+    fun observeRecentItemIds(limit: Int): Flow<List<String>>
+
+
     @Insert suspend fun insertItem(item: ItemEntity)
     @Update suspend fun updateItem(item: ItemEntity)
 
